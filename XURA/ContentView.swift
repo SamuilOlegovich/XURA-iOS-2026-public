@@ -56,20 +56,11 @@ struct RootView: View {
         case .restoreWallet:
             RestoreWalletView()
         case .sendPayment:
-            Text("SendPaymentView — coming soon")
-                .foregroundColor(.white)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.xuraBlack)
+            SendPaymentView()
         case .receivePayment:
-            Text("ReceivePaymentView — coming soon")
-                .foregroundColor(.white)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.xuraBlack)
+            ReceivePaymentView()
         case .transactionHistory:
-            Text("TransactionHistoryView — coming soon")
-                .foregroundColor(.white)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.xuraBlack)
+            TransactionHistoryView()
         case .selectGame:
             SelectGameView()
         case .colorGame:

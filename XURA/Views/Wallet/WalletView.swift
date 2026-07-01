@@ -92,10 +92,13 @@ struct WalletView: View {
     private func refreshBalance() async {
         guard let address = UserPrefs.walletAddress else { return }
         isLoading = true
-        // TODO: fetch via XrplClient
-        _ = address
-        try? await Task.sleep(nanoseconds: 800_000_000)
-        balance = 0
+        do {
+            balance = try await XrplClient.fetchBalance(address: address)
+        } catch XrplError.accountNotFound {
+            balance = 0   // account exists in Keychain but not yet funded on ledger
+        } catch {
+            // Keep previous balance on network error
+        }
         isLoading = false
     }
 }

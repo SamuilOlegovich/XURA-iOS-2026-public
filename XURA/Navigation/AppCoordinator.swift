@@ -4,8 +4,9 @@ import Observation
 @Observable
 @MainActor
 final class AppCoordinator {
-    var root: AppRoot = .splash
-    var path = NavigationPath()
+    var root:   AppRoot = .splash
+    var path    = NavigationPath()
+    var wallet: XRPWallet?
 
     let inactivityGuard = InactivityGuard()
 
@@ -17,13 +18,18 @@ final class AppCoordinator {
     }
 
     func unlockToMain() {
+        // The seed is always saved with passwordHash as the "password" key
+        if let hash = KeychainHelper.passwordHash {
+            wallet = try? SeedStorage.load(password: hash)
+        }
         root = .main
         inactivityGuard.unlock()
     }
 
     func lock() {
-        path = NavigationPath()
-        root = .enterPassword
+        wallet = nil
+        path   = NavigationPath()
+        root   = .enterPassword
     }
 
     func push(_ route: AppRoute) {
