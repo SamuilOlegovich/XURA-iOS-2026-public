@@ -1,0 +1,120 @@
+import SwiftUI
+
+struct RestoreWalletView: View {
+    @Environment(AppCoordinator.self) private var coordinator
+
+    @State private var seedInput = ""
+    @State private var isRestoring = false
+    @State private var error = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        ZStack {
+            Color.xuraBlack.ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                Text("RESTORE WALLET")
+                    .font(.xuraScreenTitle)
+                    .foregroundColor(.xuraTextPrimary)
+                    .padding(.top, 24)
+                    .padding(.bottom, 8)
+
+                Text("Enter your sEd… seed phrase to restore access to your wallet")
+                    .font(.xuraBody)
+                    .foregroundColor(.xuraTextTertiary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 32)
+
+                Spacer()
+
+                TextEditor(text: $seedInput)
+                    .font(.montserrat(13))
+                    .foregroundColor(.xuraGold)
+                    .scrollContentBackground(.hidden)
+                    .background(Color.xuraCard)
+                    .padding(12)
+                    .frame(height: 100)
+                    .xuraActionCard(border: inputBorderColor)
+                    .padding(.horizontal, 24)
+                    .focused($focused)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+
+                if !error.isEmpty {
+                    Text(error)
+                        .font(.xuraMicro)
+                        .foregroundColor(.xuraError)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 32)
+                        .padding(.top, 12)
+                }
+
+                Spacer()
+
+                VStack(spacing: 12) {
+                    XuraCardButton(
+                        title: isRestoring ? "RESTORING…" : "RESTORE WALLET",
+                        subtitle: "Decrypt and load your wallet",
+                        systemIcon: "arrow.counterclockwise.circle.fill",
+                        color: .xuraGold
+                    ) {
+                        restore()
+                    }
+                    .disabled(trimmedSeed.isEmpty || isRestoring)
+                    .opacity(trimmedSeed.isEmpty ? 0.5 : 1)
+
+                    Button { coordinator.pop() } label: {
+                        Text("Back")
+                            .font(.xuraBody)
+                            .foregroundColor(.xuraTextTertiary)
+                    }
+                }
+                .padding(.bottom, 32)
+            }
+        }
+        .navigationBarBackButtonHidden(true)
+        .onAppear { focused = true }
+    }
+
+    private var trimmedSeed: String {
+        seedInput.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var inputBorderColor: Color {
+        if trimmedSeed.isEmpty { return .xuraGlassBorder }
+        return trimmedSeed.hasPrefix("sEd") ? .xuraGold : .xuraError
+    }
+
+    private func restore() {
+        let seed = trimmedSeed
+        guard !seed.isEmpty else { return }
+        isRestoring = true
+        error = ""
+        Task {
+            do {
+                let wallet = try XRPWallet.restore(from: seed)
+                guard let hash = KeychainHelper.passwordHash else {
+                    error = "Password not set — set a password first"
+                    isRestoring = false
+                    return
+                }
+                try SeedStorage.save(wallet: wallet, password: hash)
+                coordinator.unlockToMain()
+            } catch XRPWallet.WalletError.invalidSeed {
+                error = "Invalid seed phrase. Make sure you entered it correctly (should start with sEd…)"
+                isRestoring = false
+            } catch {
+                self.error = "Restore failed: \(error.localizedDescription)"
+                isRestoring = false
+            }
+        }
+    }
+}
+
+#Preview {
+    NavigationStack {
+        RestoreWalletView()
+            .environment(AppCoordinator())
+    }
+}

@@ -49,6 +49,12 @@ struct RootView: View {
     @ViewBuilder
     private func routeDestination(_ route: AppRoute) -> some View {
         switch route {
+        case .createWallet:
+            CreateWalletView()
+        case .verifyWallet:
+            VerifyWalletView()
+        case .restoreWallet:
+            RestoreWalletView()
         case .sendPayment:
             Text("SendPaymentView — coming soon")
                 .foregroundColor(.white)
