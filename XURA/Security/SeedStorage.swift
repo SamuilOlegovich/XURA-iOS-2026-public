@@ -28,7 +28,7 @@ struct SeedStorage {
         return try XRPWallet.restore(from: seedStr)
     }
 
-    static func seedExists: Bool { KeychainHelper.load(PrefsKeys.encryptedSeed) != nil }
+    static var seedExists: Bool { KeychainHelper.load(PrefsKeys.encryptedSeed) != nil }
 
     // MARK: - Private
 

@@ -6,6 +6,7 @@ struct SetPasswordView: View {
     @State private var password = ""
     @State private var confirm  = ""
     @State private var error    = ""
+    @State private var submitted = false
     @FocusState private var focusedField: Field?
 
     private enum Field { case password, confirm }
@@ -57,7 +58,7 @@ struct SetPasswordView: View {
                 }
                 .padding(.horizontal, 24)
 
-                if !error.isEmpty {
+                if !error.isEmpty && submitted {
                     Text(error)
                         .font(.xuraMicro)
                         .foregroundColor(.xuraError)
@@ -90,6 +91,7 @@ struct SetPasswordView: View {
     }
 
     private func trySet() {
+        submitted = true
         guard password.count >= 6 else { error = "Password must be at least 6 characters"; return }
         guard password == confirm  else { error = "Passwords do not match"; return }
         PasswordCipher.setPassword(password)

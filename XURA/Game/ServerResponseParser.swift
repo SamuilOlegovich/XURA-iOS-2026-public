@@ -31,7 +31,7 @@ struct ServerResponseParser {
                     : .lose(text: text, number: number)
             }
         } else {
-            let parts  = text.components(separatedBy: ":", maxSplits: 1)
+            let parts  = text.split(separator: ":", maxSplits: 1).map(String.init)
             let cmd    = parts[safe: 0] ?? ""
             let number = parts[safe: 1] ?? ""
             switch cmd {
