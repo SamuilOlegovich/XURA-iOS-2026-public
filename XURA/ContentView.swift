@@ -64,15 +64,11 @@ struct RootView: View {
         case .selectGame:
             SelectGameView()
         case .colorGame:
-            Text("ColorGameView — coming soon")
-                .foregroundColor(.white)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.xuraBlack)
+            ColorGameView()
         case .numberGame:
-            Text("NumberGameView — coming soon")
-                .foregroundColor(.white)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.xuraBlack)
+            NumberGameView()
+        case .flasher(_, _, let amount):
+            FlasherView(betAmount: amount)
         case .win(let message):
             WinView(message: message) { coordinator.popToRoot() }
         case .lost(let message):

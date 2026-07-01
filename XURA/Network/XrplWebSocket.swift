@@ -7,6 +7,13 @@ actor XrplWebSocket {
 
     private var wsTask: URLSessionWebSocketTask?
     private var paymentCont: CheckedContinuation<[String: Any], Error>?
+    private var bufferedEvent: [String: Any]?  // captures response that arrives before waitForPayment is called
+
+    // Outgoing bets go TO these addresses — exclude them so we only process server responses.
+    private let gameServerAddresses: Set<String> = [
+        NetworkConfig.serverColorRoulette,
+        NetworkConfig.serverNumber
+    ]
 
     // MARK: - Public API
 
@@ -24,17 +31,21 @@ actor XrplWebSocket {
         try await task.send(.string(cmd))
     }
 
-    /// Wait for any incoming XRP Payment transaction (from game server).
-    /// Resolves when a matching transaction arrives or throws on timeout / cancellation.
+    /// Wait for an incoming XRP Payment response from the game server.
+    /// Returns as soon as a qualifying transaction arrives or throws on timeout / cancellation.
     func waitForPayment(timeout: TimeInterval = 120) async throws -> [String: Any] {
-        try await withTaskCancellationHandler {
+        if let buffered = bufferedEvent {
+            bufferedEvent = nil
+            return buffered
+        }
+        return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { cont in
                 Task { await self.storeCont(cont) }
                 Task {
                     do {
                         try await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
                         await self.resumeWithError(XrplError.serverError("Timeout waiting for game result"))
-                    } catch { /* task cancelled before timeout — already handled */ }
+                    } catch { /* cancelled before timeout */ }
                 }
             }
         } onCancel: {
@@ -47,6 +58,7 @@ actor XrplWebSocket {
         wsTask = nil
         paymentCont?.resume(throwing: CancellationError())
         paymentCont = nil
+        bufferedEvent = nil
     }
 
     // MARK: - Private
@@ -75,16 +87,21 @@ actor XrplWebSocket {
     }
 
     private func handleMessage(_ str: String) {
-        guard let data   = str.data(using: .utf8),
-              let json   = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard let data  = str.data(using: .utf8),
+              let json  = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               json["type"] as? String == "transaction",
-              let txObj  = json["transaction"] as? [String: Any],
-              txObj["TransactionType"] as? String == "Payment"
+              let txObj = json["transaction"] as? [String: Any],
+              txObj["TransactionType"] as? String == "Payment",
+              txObj["Memos"] != nil,                                      // only memo-carrying txs
+              let dest = txObj["Destination"] as? String,
+              !gameServerAddresses.contains(dest)                          // exclude our own outgoing bets
         else { return }
 
         if let cont = paymentCont {
             paymentCont = nil
             cont.resume(returning: json)
+        } else {
+            bufferedEvent = json
         }
     }
 }

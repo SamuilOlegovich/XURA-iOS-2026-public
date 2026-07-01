@@ -1,33 +1,27 @@
 import SwiftUI
 
 struct XuraLogo: View {
-    var iconSize: CGFloat = 56
-    var fontSize: CGFloat = 24
+    var size: CGFloat = 130
+
+    // Legacy callers that pass iconSize/fontSize
+    init(size: CGFloat = 130) { self.size = size }
+    init(iconSize: CGFloat, fontSize: CGFloat = 24) { self.size = iconSize * 2.1 }
 
     var body: some View {
-        VStack(spacing: 4) {
-            ZStack {
-                LinearGradient.xuraSignature
-                    .mask(
-                        Image(systemName: "xmark")
-                            .resizable()
-                            .scaledToFit()
-                            .fontWeight(.black)
-                    )
-            }
-            .frame(width: iconSize, height: iconSize)
-
-            Text("XURA")
-                .font(.montserrat(fontSize, weight: .bold))
-                .tracking(fontSize * 0.15)
-                .foregroundColor(.white)
-        }
+        Image("XuraLogo")
+            .resizable()
+            .scaledToFit()
+            .frame(width: size)
     }
 }
 
 #Preview {
     ZStack {
         Color.xuraBlack
-        XuraLogo()
+        VStack(spacing: 32) {
+            XuraLogo(size: 180)
+            XuraLogo()
+            XuraLogo(iconSize: 56)
+        }
     }
 }
