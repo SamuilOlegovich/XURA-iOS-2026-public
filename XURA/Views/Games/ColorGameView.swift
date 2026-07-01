@@ -93,6 +93,11 @@ struct ColorGameView: View {
             ToolbarItem(placement: .principal) {
                 Text("GUESS THE COLOR").font(.xuraCardTitle).foregroundColor(.xuraTextPrimary)
             }
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button { coordinator.push(.rulesColor) } label: {
+                    Image(systemName: "questionmark.circle").foregroundColor(.xuraGold)
+                }
+            }
         }
         .onTapGesture { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
     }

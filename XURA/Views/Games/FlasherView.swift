@@ -12,14 +12,16 @@ struct FlasherView: View {
     let betAmount: String
 
     @State private var rotation: Double = 0
-    @State private var isSpinning  = true
+    @State private var isSpinning   = true
     @State private var resultNumber: Int? = nil
-    @State private var isWin = false
-    @State private var winAmount = ""
-    @State private var timedOut  = false
+    @State private var isWin       = false
+    @State private var winAmount   = ""
+    @State private var timedOut    = false
     @State private var didNavigate = false
+    @State private var secondsLeft = UserPrefs.betTimeout
 
-    private let spinTimer = Timer.publish(every: 1.0 / 60, on: .main, in: .common).autoconnect()
+    private let spinTimer      = Timer.publish(every: 1.0 / 60, on: .main, in: .common).autoconnect()
+    private let countdownTimer = Timer.publish(every: 1.0,       on: .main, in: .common).autoconnect()
 
     var body: some View {
         ZStack {
@@ -56,6 +58,10 @@ struct FlasherView: View {
             guard isSpinning else { return }
             rotation += 3.5
         }
+        .onReceive(countdownTimer) { _ in
+            guard isSpinning && resultNumber == nil else { return }
+            if secondsLeft > 0 { secondsLeft -= 1 }
+        }
         .task {
             do {
                 let event = try await XrplWebSocket.shared.waitForPayment(
@@ -77,7 +83,7 @@ struct FlasherView: View {
 
     private var header: some View {
         VStack(spacing: 6) {
-            Text("SPINNING")
+            Text(resultNumber != nil ? "RESULT" : "SPINNING")
                 .font(.xuraScreenTitle)
                 .foregroundColor(.xuraTextPrimary)
                 .padding(.top, 24)
@@ -86,6 +92,13 @@ struct FlasherView: View {
                 .font(.xuraMicro)
                 .tracking(1.0)
                 .foregroundColor(.xuraTextTertiary)
+
+            if isSpinning && resultNumber == nil {
+                Text("\(secondsLeft)s")
+                    .font(.montserrat(13, weight: .bold))
+                    .foregroundColor(secondsLeft <= 5 ? .xuraError : .xuraTextTertiary)
+                    .animation(.easeInOut(duration: 0.3), value: secondsLeft)
+            }
         }
         .padding(.bottom, 8)
     }
@@ -184,11 +197,24 @@ struct FlasherView: View {
                 }
                 .padding(.horizontal, 24)
             } else if resultNumber == nil {
-                HStack(spacing: 8) {
-                    ProgressView().tint(.xuraCyan)
-                    Text("Waiting for result…")
-                        .font(.xuraMicro)
-                        .foregroundColor(.xuraTextTertiary)
+                VStack(spacing: 16) {
+                    HStack(spacing: 8) {
+                        ProgressView().tint(.xuraCyan)
+                        Text("Waiting for result…")
+                            .font(.xuraMicro)
+                            .foregroundColor(.xuraTextTertiary)
+                    }
+
+                    Button { coordinator.popToRoot() } label: {
+                        Text("CONTINUE BROWSING")
+                            .font(.xuraCardTitle)
+                            .foregroundColor(.white)
+                            .frame(height: 52)
+                            .frame(maxWidth: .infinity)
+                            .background(Color.xuraIndigo)
+                            .clipShape(RoundedRectangle(cornerRadius: 18))
+                    }
+                    .padding(.horizontal, 24)
                 }
             } else {
                 Text(isWin ? winAmount : "Better luck next time!")

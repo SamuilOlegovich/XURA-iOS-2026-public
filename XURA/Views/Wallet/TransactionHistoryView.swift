@@ -3,9 +3,10 @@ import SwiftUI
 struct TransactionHistoryView: View {
     @Environment(AppCoordinator.self) private var coordinator
 
-    @State private var records:  [XrplTxRecord] = []
-    @State private var isLoading = false
-    @State private var errorMsg: String?
+    @State private var records:    [XrplTxRecord] = []
+    @State private var isLoading  = false
+    @State private var errorMsg:  String?
+    @State private var selectedTx: XrplTxRecord? = nil
 
     private var address: String { UserPrefs.walletAddress ?? "" }
 
@@ -24,6 +25,8 @@ struct TransactionHistoryView: View {
                         TxRowView(tx: tx)
                             .listRowBackground(Color.xuraBlack)
                             .listRowSeparatorTint(Color.xuraGlassBorder)
+                            .contentShape(Rectangle())
+                            .onTapGesture { selectedTx = tx }
                     }
                     .listStyle(.plain)
                     .refreshable { await load() }
@@ -47,6 +50,9 @@ struct TransactionHistoryView: View {
             }
         }
         .task { await load() }
+        .sheet(item: $selectedTx) { tx in
+            TxDetailSheet(tx: tx)
+        }
     }
 
     @ViewBuilder

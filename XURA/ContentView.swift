@@ -73,11 +73,30 @@ struct RootView: View {
             WinView(message: message) { coordinator.popToRoot() }
         case .lost(let message):
             LostView(message: message) { coordinator.popToRoot() }
-        default:
-            Text("Coming soon")
-                .foregroundColor(.white)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.xuraBlack)
+        case .rouletteGame:
+            RouletteGameView()
+        case .rulesColor:
+            RulesColorView()
+        case .rulesNumber:
+            RulesNumberView()
+        case .rulesRoulette:
+            RulesRouletteView()
+        case .changePassword:
+            ChangePasswordView()
+        case .selectLanguage:
+            SelectLanguageView()
+        case .infoMain:
+            InfoView()
+        case .referral:
+            ReferralView()
+        case .becomeReferral:
+            BecomeReferralView()
+        case .yourReferral:
+            YourReferralView()
+        case .infoReferral:
+            InfoReferralView()
+        case .scanQR:
+            ScanQRView()
         }
     }
 }

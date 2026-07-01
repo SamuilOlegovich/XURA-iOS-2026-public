@@ -4,9 +4,10 @@ import Observation
 @Observable
 @MainActor
 final class AppCoordinator {
-    var root:   AppRoot = .splash
-    var path    = NavigationPath()
-    var wallet: XRPWallet?
+    var root:      AppRoot = .splash
+    var path       = NavigationPath()
+    var wallet:    XRPWallet?
+    var scannedQR: String? = nil   // set by ScanQRView, consumed by SendPaymentView
 
     let inactivityGuard = InactivityGuard()
 

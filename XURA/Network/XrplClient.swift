@@ -7,7 +7,8 @@ struct XrplAccountInfo {
 }
 
 struct XrplTxRecord: Identifiable {
-    let id: String
+    let id: String          // = hash
+    let hash: String
     let txType: String
     let account: String
     let destination: String?
@@ -139,7 +140,7 @@ struct XrplClient {
             }
 
             records.append(XrplTxRecord(
-                id: hash, txType: txType, account: account,
+                id: hash, hash: hash, txType: txType, account: account,
                 destination: destination, amountDrops: amtDrops,
                 feeDrops: feeDrops, date: date, result: txResult,
                 memoData: memoData,

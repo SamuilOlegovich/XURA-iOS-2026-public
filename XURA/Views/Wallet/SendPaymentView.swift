@@ -144,6 +144,12 @@ struct SendPaymentView: View {
             Text("Send \(amountStr) XRP to:\n\(toAddress)")
         }
         .onTapGesture { focusedField = nil }
+        .onAppear {
+            if let scanned = coordinator.scannedQR {
+                toAddress = scanned
+                coordinator.scannedQR = nil
+            }
+        }
     }
 
     // MARK: - Computed

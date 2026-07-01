@@ -71,6 +71,11 @@ struct NumberGameView: View {
             ToolbarItem(placement: .principal) {
                 Text("GUESS THE NUMBER").font(.xuraCardTitle).foregroundColor(.xuraTextPrimary)
             }
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button { coordinator.push(.rulesNumber) } label: {
+                    Image(systemName: "questionmark.circle").foregroundColor(.xuraGold)
+                }
+            }
         }
         .onTapGesture { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
     }
