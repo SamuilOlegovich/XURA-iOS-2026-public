@@ -72,7 +72,6 @@ struct BecomeReferralView: View {
                                     color: .xuraTextTertiary
                                 ) { Task { await performReferral(isRestore: true) } }
                             }
-                            .padding(.horizontal, 24)
                             .padding(.bottom, 40)
                         }
                         .frame(minHeight: geo.size.height)
