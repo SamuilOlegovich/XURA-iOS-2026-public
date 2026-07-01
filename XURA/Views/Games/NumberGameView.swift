@@ -2,13 +2,13 @@ import SwiftUI
 
 private let redNumbers: Set<Int> = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]
 
-// Numbers arranged in roulette order for the grid (1–36)
+// Roulette order grid: 6 rows × 6 cols
 private let gridNumbers: [[Int]] = [
-    [3,  6,  9,  12, 15, 18],
+    [ 3,  6,  9, 12, 15, 18],
     [21, 24, 27, 30, 33, 36],
-    [2,  5,  8,  11, 14, 17],
+    [ 2,  5,  8, 11, 14, 17],
     [20, 23, 26, 29, 32, 35],
-    [1,  4,  7,  10, 13, 16],
+    [ 1,  4,  7, 10, 13, 16],
     [19, 22, 25, 28, 31, 34]
 ]
 
@@ -19,46 +19,47 @@ struct NumberGameView: View {
     @State private var amountStr = ""
     @State private var errorMsg  = ""
     @State private var isBetting = false
+    @FocusState private var amountFocused: Bool
 
     var body: some View {
         ZStack {
             Color.xuraBlack.ignoresSafeArea()
 
-            ScrollView {
-                VStack(spacing: 0) {
-                    modeBadge.padding(.top, 16).padding(.bottom, 20)
+            VStack(spacing: 0) {
+                modeBadge.padding(.top, 12)
 
-                    // Number grid
-                    numberGrid.padding(.horizontal, 24).padding(.bottom, 8)
-
-                    // Selection feedback
-                    selectedLabel.padding(.bottom, 16)
-
-                    // Multiplier
+                // Multiplier + selection hint
+                HStack(spacing: 12) {
                     Text("WIN  ×36")
-                        .font(.montserrat(20, weight: .bold))
+                        .font(.montserrat(18, weight: .bold))
                         .foregroundColor(.xuraGold)
-                        .padding(.bottom, 20)
+                    Spacer()
+                    selectedLabel
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 8)
+                .padding(.bottom, 8)
 
-                    // Amount input
-                    amountSection.padding(.bottom, 8)
+                // Number grid (fixed height, no scroll — fits on all iPhones)
+                numberGrid
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
 
-                    // Quick chips
-                    chipRow.padding(.bottom, 20)
+                Spacer(minLength: 4)
 
-                    // Error
+                // ── Bottom: amount + chips + bet button ─────────────────────
+                VStack(spacing: 10) {
+                    amountSection
+                    chipRow
                     if !errorMsg.isEmpty {
                         Text(errorMsg)
-                            .font(.xuraMicro)
-                            .foregroundColor(.xuraError)
+                            .font(.xuraMicro).foregroundColor(.xuraError)
                             .multilineTextAlignment(.center)
-                            .padding(.horizontal, 24)
-                            .padding(.bottom, 12)
                     }
-
-                    // Bet button
-                    betButton.padding(.bottom, 40)
+                    betButton
                 }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 40)
             }
         }
         .navigationBarBackButtonHidden(true)
@@ -77,15 +78,15 @@ struct NumberGameView: View {
                 }
             }
         }
-        .onTapGesture { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+        .onTapGesture { amountFocused = false }
     }
 
-    // MARK: - Number grid
+    // MARK: - Grid
 
     private var numberGrid: some View {
-        VStack(spacing: 5) {
+        VStack(spacing: 4) {
             ForEach(gridNumbers, id: \.first) { row in
-                HStack(spacing: 5) {
+                HStack(spacing: 4) {
                     ForEach(row, id: \.self) { n in
                         numberCell(n)
                     }
@@ -99,26 +100,22 @@ struct NumberGameView: View {
         let isRed      = redNumbers.contains(n)
         let isSelected = selectedNumber == n
         let accent: Color = isRed ? .xuraPink : .xuraCyan
-        let fill: Color   = {
-            if isSelected { return accent }
-            return isRed ? Color(red: 0.65, green: 0.08, blue: 0.12)
-                         : Color(white: 0.11)
-        }()
 
-        Button { withAnimation(.spring(response: 0.2)) { selectedNumber = n } } label: {
+        Button { withAnimation(.spring(response: 0.2)) { selectedNumber = n; amountFocused = false } } label: {
             Text("\(n)")
-                .font(.montserrat(13, weight: .bold))
+                .font(.montserrat(12, weight: .bold))
                 .foregroundColor(isSelected ? .xuraBlack : .white)
                 .frame(maxWidth: .infinity)
-                .frame(height: 42)
-                .background(fill)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8)
+                .frame(height: 36)
+                .background(isSelected ? accent
+                    : (isRed ? Color(red: 0.65, green: 0.08, blue: 0.12) : Color(white: 0.11)))
+                .clipShape(RoundedRectangle(cornerRadius: 7))
+                .overlay(RoundedRectangle(cornerRadius: 7)
                     .strokeBorder(isSelected ? accent : Color.clear, lineWidth: 1.5))
-                .shadow(color: isSelected ? accent.opacity(0.5) : .clear, radius: 6)
+                .shadow(color: isSelected ? accent.opacity(0.5) : .clear, radius: 5)
         }
         .buttonStyle(.plain)
-        .animation(.easeInOut(duration: 0.15), value: isSelected)
+        .animation(.easeInOut(duration: 0.12), value: isSelected)
     }
 
     // MARK: - Selected label
@@ -127,77 +124,69 @@ struct NumberGameView: View {
         Group {
             if let n = selectedNumber {
                 let isRed = redNumbers.contains(n)
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     Circle()
                         .fill(isRed ? Color(red: 0.65, green: 0.08, blue: 0.12) : Color(white: 0.16))
-                        .frame(width: 28, height: 28)
-                        .overlay(Text("\(n)").font(.montserrat(11, weight: .bold)).foregroundColor(.white))
-                    Text("selected  —  \(isRed ? "Red" : "Black")")
-                        .font(.xuraMicro)
-                        .tracking(1.0)
-                        .foregroundColor(.xuraTextTertiary)
+                        .frame(width: 22, height: 22)
+                        .overlay(Text("\(n)").font(.montserrat(9, weight: .bold)).foregroundColor(.white))
+                    Text(isRed ? "Red" : "Black")
+                        .font(.xuraMicro).foregroundColor(.xuraTextTertiary)
                 }
             } else {
-                Text("Tap a number to select")
-                    .font(.xuraMicro)
-                    .foregroundColor(.xuraTextTertiary.opacity(0.5))
+                Text("tap a number")
+                    .font(.xuraMicro).foregroundColor(.xuraTextTertiary.opacity(0.5))
             }
         }
-        .frame(height: 28)
         .animation(.easeInOut(duration: 0.2), value: selectedNumber)
     }
 
     // MARK: - Amount
 
     private var amountSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             Text("BET AMOUNT (XRP)")
                 .font(.xuraMicro).tracking(1.2)
                 .foregroundColor(.xuraTextTertiary)
-                .padding(.horizontal, 24)
 
             TextField("", text: $amountStr,
-                      prompt: Text("0.000000").foregroundColor(.xuraTextTertiary))
+                      prompt: Text("0.0").foregroundColor(.xuraTextTertiary))
                 .font(.montserrat(22, weight: .semibold))
                 .foregroundColor(.white)
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.center)
+                .focused($amountFocused)
                 .padding(.horizontal, 16)
-                .frame(height: 56)
+                .frame(height: 52)
                 .xuraActionCard(border: validDrops != nil ? .xuraSuccess : .xuraGlassBorder)
-                .padding(.horizontal, 24)
                 .onChange(of: amountStr) { _, _ in errorMsg = "" }
         }
     }
 
     private var chipRow: some View {
-        HStack(spacing: 10) {
-            ForEach(["0.1", "0.5", "1", "5", "10"], id: \.self) { chip in
-                Button { amountStr = chip } label: {
+        HStack(spacing: 8) {
+            ForEach(["0.1", "0.5", "1.0", "2.0", "5.0"], id: \.self) { chip in
+                Button { amountStr = chip; amountFocused = false } label: {
                     Text(chip)
                         .font(.montserrat(12, weight: .semibold))
                         .foregroundColor(.xuraTextPrimary)
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(amountStr == chip ? Color.xuraGold.opacity(0.18) : Color.xuraGlassFill)
-                        .clipShape(Capsule())
-                        .overlay(Capsule().strokeBorder(amountStr == chip ? Color.xuraGold : Color.xuraGlassBorder, lineWidth: 0.8))
+                        .frame(maxWidth: .infinity).frame(height: 34)
+                        .background(roundedAmount == Double(chip) ? Color.xuraGold.opacity(0.20) : Color.xuraGlassFill)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8)
+                            .strokeBorder(roundedAmount == Double(chip) ? Color.xuraGold : Color.xuraGlassBorder, lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
                 .animation(.easeInOut(duration: 0.15), value: amountStr)
             }
         }
-        .padding(.horizontal, 24)
     }
 
     private var betButton: some View {
-        Button {
-            Task { await performBet() }
-        } label: {
+        Button { Task { await performBet() } } label: {
             ZStack {
-                if isBetting {
-                    ProgressView().tint(.xuraBlack)
-                } else {
-                    Text(selectedNumber != nil ? "BET ON  \(selectedNumber!)" : "SELECT A NUMBER")
+                if isBetting { ProgressView().tint(.xuraBlack) }
+                else {
+                    Text(selectedNumber != nil ? "BET ON  №\(selectedNumber!)" : "SELECT A NUMBER")
                         .font(.xuraCardTitle)
                         .foregroundColor(canBet ? .xuraBlack : .xuraTextTertiary)
                 }
@@ -207,7 +196,6 @@ struct NumberGameView: View {
             .clipShape(RoundedRectangle(cornerRadius: 20))
         }
         .disabled(!canBet || isBetting)
-        .padding(.horizontal, 24)
         .animation(.easeInOut(duration: 0.2), value: canBet)
     }
 
@@ -224,30 +212,34 @@ struct NumberGameView: View {
         .clipShape(Capsule())
     }
 
-    // MARK: - Validation
+    // MARK: - Validation (rounds to 0.1 XRP)
+
+    private var roundedAmount: Double {
+        guard let d = Double(amountStr.replacingOccurrences(of: ",", with: ".")), d >= 0.1 else { return 0 }
+        return ((d * 10).rounded()) / 10
+    }
 
     private var validDrops: UInt64? {
-        guard let d = Double(amountStr), d >= 0.1, d <= 100 else { return nil }
-        return UInt64(d * 1_000_000)
+        let r = roundedAmount
+        guard r >= 0.1, r <= 100 else { return nil }
+        return UInt64(r * 1_000_000)
     }
 
-    private var canBet: Bool {
-        selectedNumber != nil && validDrops != nil && coordinator.wallet != nil
-    }
+    private var canBet: Bool { selectedNumber != nil && validDrops != nil && coordinator.wallet != nil }
 
-    // MARK: - Actions
+    // MARK: - Bet
 
     private func performBet() async {
         guard let wallet = coordinator.wallet,
               let drops  = validDrops,
               let number = selectedNumber else { return }
 
-        isBetting = true
-        errorMsg  = ""
+        isBetting     = true
+        errorMsg      = ""
+        amountFocused = false
 
-        let ref      = UserPrefs.referralCode
-        let memo     = "BET:N:\(number):\(ref)"
-        let memoBytes = Data(memo.utf8)
+        let ref  = UserPrefs.referralCode
+        let memo = "BET:N:\(number):\(ref)"
 
         do {
             guard let address = UserPrefs.walletAddress else { throw XrplError.accountNotFound }
@@ -266,13 +258,13 @@ struct NumberGameView: View {
                 feeDrops: fee,
                 sequence: info.sequence,
                 lastLedgerSequence: ledger + 4,
-                memoData: memoBytes,
+                memoData: Data(memo.utf8),
                 memoType: Data("text/plain".utf8)
             )
             let blob = try XrplTxSigner.sign(params)
             _ = try await XrplClient.submit(txBlob: blob)
 
-            let display = String(format: "%.6f XRP", Double(drops) / 1_000_000)
+            let display = String(format: "%.1f XRP", roundedAmount)
             coordinator.push(.flasher(winNumber: nil, isWin: false, amount: display))
         } catch {
             errorMsg = error.localizedDescription

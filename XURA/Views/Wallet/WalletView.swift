@@ -7,21 +7,23 @@ struct WalletView: View {
     @State private var isMainnet = UserPrefs.isMainnet
 
     var body: some View {
-        ZStack {
-            Color.xuraBlack.ignoresSafeArea()
-
+        GeometryReader { geo in
             ScrollView {
                 VStack(spacing: 0) {
+                    // Logo (tap → games)
                     Button { coordinator.push(.selectGame) } label: {
                         XuraLogo()
                     }
                     .buttonStyle(.plain)
                     .padding(.top, 24)
-                    .padding(.bottom, 32)
+                    .padding(.bottom, 20)
 
                     balanceSection
-                        .padding(.bottom, 40)
+                        .padding(.bottom, 16)
 
+                    Spacer(minLength: 0)
+
+                    // Action buttons — pushed to the bottom by Spacer
                     VStack(spacing: 12) {
                         XuraCardButton(
                             title: "SEND",
@@ -44,8 +46,10 @@ struct WalletView: View {
                             color: .xuraGold
                         ) { coordinator.push(.transactionHistory) }
                     }
-                    .padding(.bottom, 32)
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 40)
                 }
+                .frame(minHeight: geo.size.height)
             }
             .refreshable { await refreshBalance() }
         }
@@ -85,8 +89,7 @@ struct WalletView: View {
 
     private var formattedBalance: String {
         guard let b = balance else { return "— XRP" }
-        let formatted = (b as NSDecimalNumber).doubleValue
-        return String(format: "%.2f XRP", formatted)
+        return String(format: "%.2f XRP", (b as NSDecimalNumber).doubleValue)
     }
 
     private func refreshBalance() async {
@@ -95,7 +98,7 @@ struct WalletView: View {
         do {
             balance = try await XrplClient.fetchBalance(address: address)
         } catch XrplError.accountNotFound {
-            balance = 0   // account exists in Keychain but not yet funded on ledger
+            balance = 0
         } catch {
             // Keep previous balance on network error
         }
