@@ -1,17 +1,14 @@
-//
-//  XURAApp.swift
-//  XURA
-//
-//  Created by Samuil Olegovich on 01.07.2026.
-//
-
 import SwiftUI
 
 @main
 struct XURAApp: App {
+    @State private var coordinator = AppCoordinator()
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
+                .environment(coordinator)
+                .preferredColorScheme(.dark)
         }
     }
 }

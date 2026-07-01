@@ -1,0 +1,59 @@
+import Foundation
+
+struct UserPrefs {
+    static var onboardingSeen: Bool {
+        get { UserDefaults.standard.bool(forKey: PrefsKeys.onboardingSeen) }
+        set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.onboardingSeen) }
+    }
+
+    static var soundEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: PrefsKeys.soundEnabled) == nil
+              ? true
+              : UserDefaults.standard.bool(forKey: PrefsKeys.soundEnabled) }
+        set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.soundEnabled) }
+    }
+
+    static var biometricEnabled: Bool {
+        get { UserDefaults.standard.bool(forKey: PrefsKeys.biometricEnabled) }
+        set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.biometricEnabled) }
+    }
+
+    // false = TRIAL, true = LIVE
+    static var isLiveMode: Bool {
+        get { UserDefaults.standard.bool(forKey: PrefsKeys.gameMode) }
+        set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.gameMode) }
+    }
+
+    static var isMainnet: Bool {
+        get { UserDefaults.standard.bool(forKey: PrefsKeys.isMainnet) }
+        set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.isMainnet) }
+    }
+
+    // seconds: 30, 60, 120, 300, 900
+    static var lockTimeout: Int {
+        get { let v = UserDefaults.standard.integer(forKey: PrefsKeys.lockTimeout); return v == 0 ? 120 : v }
+        set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.lockTimeout) }
+    }
+
+    // seconds: 60, 120, 180, 300
+    static var betTimeout: Int {
+        get { let v = UserDefaults.standard.integer(forKey: PrefsKeys.betTimeout); return v == 0 ? 120 : v }
+        set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.betTimeout) }
+    }
+
+    // "chips" or "slider"
+    static var betInputStyle: String {
+        get { UserDefaults.standard.string(forKey: PrefsKeys.betInputStyle) ?? "chips" }
+        set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.betInputStyle) }
+    }
+
+    static var locale: String {
+        get { UserDefaults.standard.string(forKey: PrefsKeys.locale) ?? "en" }
+        set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.locale) }
+    }
+
+    static var walletAddress: String? {
+        get { UserDefaults.standard.string(forKey: PrefsKeys.walletAddress) }
+        set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.walletAddress) }
+    }
+}
