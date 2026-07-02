@@ -158,7 +158,10 @@ struct NumberGameView: View {
                 .padding(.horizontal, 16)
                 .frame(height: 52)
                 .xuraActionCard(border: validDrops != nil ? .xuraSuccess : .xuraGlassBorder)
-                .onChange(of: amountStr) { _, _ in errorMsg = "" }
+                .onChange(of: amountStr) { _, new in
+                    amountStr = sanitizeBetInput(new)
+                    errorMsg  = ""
+                }
         }
     }
 
@@ -214,10 +217,7 @@ struct NumberGameView: View {
 
     // MARK: - Validation (rounds to 0.1 XRP)
 
-    private var roundedAmount: Double {
-        guard let d = Double(amountStr.replacingOccurrences(of: ",", with: ".")), d >= 0.1 else { return 0 }
-        return ((d * 10).rounded()) / 10
-    }
+    private var roundedAmount: Double { parseBetAmount(amountStr) }
 
     private var validDrops: UInt64? {
         let r = roundedAmount

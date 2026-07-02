@@ -3,21 +3,20 @@ import SwiftUI
 struct SelectGameView: View {
     @Environment(AppCoordinator.self) private var coordinator
 
-    // Per-button: slide offset Y (start below screen) + opacity
-    @State private var btnOffset:   [CGFloat] = [120, 120, 120]
-    @State private var btnOpacity:  [Double]  = [0, 0, 0]
-    // Logo bounce after buttons finish rising
-    @State private var logoScale:   CGFloat   = 1.0
-    @State private var logoBounced  = false
+    @State private var btnOffset:  [CGFloat] = [120, 120, 120]
+    @State private var btnOpacity: [Double]  = [0, 0, 0]
+    @State private var btnNudge:   [CGFloat] = [0, 0, 0]   // periodic wave: Y jump (negative = up)
+    @State private var logoNudgeY: CGFloat   = 0            // logo Y nudge from wave
+    @State private var waveLoop:   Task<Void, Never>? = nil
 
     var body: some View {
         ZStack {
             Color.xuraBlack.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Logo — bounces up after the wave
-                XuraLogo()
-                    .scaleEffect(logoScale)
+                // Logo receives the nudge from the periodic wave
+                XuraLogo(animationDelay: 0.48)
+                    .offset(y: logoNudgeY)
                     .padding(.top, 24)
                     .padding(.bottom, 12)
 
@@ -31,7 +30,6 @@ struct SelectGameView: View {
 
                 Spacer()
 
-                // Buttons — slide up as wave (bottom → top)
                 VStack(spacing: 12) {
                     XuraCardButton(
                         title: "ROULETTE",
@@ -39,7 +37,7 @@ struct SelectGameView: View {
                         systemIcon: "circle.grid.cross.fill",
                         color: .xuraGold
                     ) { coordinator.push(.rouletteGame) }
-                    .offset(y: btnOffset[0])
+                    .offset(y: btnOffset[0] + btnNudge[0])
                     .opacity(btnOpacity[0])
 
                     XuraCardButton(
@@ -48,7 +46,7 @@ struct SelectGameView: View {
                         systemIcon: "number.circle.fill",
                         color: .xuraCyan
                     ) { coordinator.push(.numberGame) }
-                    .offset(y: btnOffset[1])
+                    .offset(y: btnOffset[1] + btnNudge[1])
                     .opacity(btnOpacity[1])
 
                     XuraCardButton(
@@ -57,15 +55,22 @@ struct SelectGameView: View {
                         systemIcon: "circle.lefthalf.filled",
                         color: .xuraPink
                     ) { coordinator.push(.colorGame) }
-                    .offset(y: btnOffset[2])
+                    .offset(y: btnOffset[2] + btnNudge[2])
                     .opacity(btnOpacity[2])
                 }
                 .padding(.bottom, 32)
             }
         }
         .navigationBarBackButtonHidden(true)
-        .onAppear { playWaveAnimation() }
-        .onDisappear { resetAnimation() }
+        .onAppear {
+            playEntryAnimation()
+            startWaveLoop()
+        }
+        .onDisappear {
+            waveLoop?.cancel()
+            waveLoop = nil
+            resetAll()
+        }
     }
 
     // MARK: - Mode badge
@@ -88,22 +93,12 @@ struct SelectGameView: View {
         .clipShape(Capsule())
     }
 
-    // MARK: - Animation
+    // MARK: - Entry animation
 
-    private func resetAnimation() {
-        btnOffset  = [120, 120, 120]
-        btnOpacity = [0, 0, 0]
-        logoScale  = 1.0
-        logoBounced = false
-    }
-
-    private func playWaveAnimation() {
-        resetAnimation()
-
-        // Wave: buttons rise bottom → top with stagger (each 0.10s apart)
-        // Button 0 = bottom card (ROULETTE) rises first
-        let delays: [Double] = [0.05, 0.18, 0.31]
-
+    private func playEntryAnimation() {
+        resetAll()
+        // Wave bottom → top: COLOR[2] first, NUMBER[1] second, ROULETTE[0] last
+        let delays: [Double] = [0.31, 0.18, 0.05]
         for i in 0..<3 {
             DispatchQueue.main.asyncAfter(deadline: .now() + delays[i]) {
                 withAnimation(.spring(response: 0.48, dampingFraction: 0.72)) {
@@ -112,20 +107,69 @@ struct SelectGameView: View {
                 }
             }
         }
+        // Logo pops in at 0.48s via XuraLogo(animationDelay: 0.48)
+    }
 
-        // Logo bounce AFTER the last button finishes rising
-        let lastDelay = delays[2] + 0.38  // spring settles in ~0.38s
-        DispatchQueue.main.asyncAfter(deadline: .now() + lastDelay) {
-            // Quick compress then spring up
-            withAnimation(.spring(response: 0.22, dampingFraction: 0.55)) {
-                logoScale = 0.88
+    // MARK: - Periodic wave loop
+
+    private func startWaveLoop() {
+        waveLoop?.cancel()
+        waveLoop = Task { @MainActor in
+            // Wait for entry animation to fully settle
+            try? await Task.sleep(nanoseconds: 2_400_000_000)
+            while !Task.isCancelled {
+                await triggerWave()
+                try? await Task.sleep(nanoseconds: 4_500_000_000)
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                withAnimation(.spring(response: 0.38, dampingFraction: 0.45)) {
-                    logoScale = 1.0
+        }
+    }
+
+    @MainActor
+    private func triggerWave() async {
+        // Button snaps up (like being hit from below), then falls back with spring overshoot.
+        // Next button starts jumping when this one is at its peak — billiard chain effect.
+        func jump(_ i: Int) {
+            // Phase 1: quick snap upward
+            withAnimation(.spring(response: 0.14, dampingFraction: 0.82)) {
+                btnNudge[i] = -22
+            }
+            // Phase 2: fall back after ~100ms (near peak), bounce slightly past 0
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.40)) {
+                    btnNudge[i] = 0
                 }
             }
         }
+
+        // Stagger = 100ms so next button starts just as previous reaches peak
+        jump(2)                                        // COLOR — bottom
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        guard !Task.isCancelled else { return }
+
+        jump(1)                                        // NUMBER
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        guard !Task.isCancelled else { return }
+
+        jump(0)                                        // ROULETTE — top
+
+        // Logo gets hit right as ROULETTE peaks
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        guard !Task.isCancelled else { return }
+
+        withAnimation(.spring(response: 0.14, dampingFraction: 0.78)) { logoNudgeY = -18 }
+        try? await Task.sleep(nanoseconds: 120_000_000)
+        guard !Task.isCancelled else { return }
+        withAnimation(.spring(response: 0.44, dampingFraction: 0.38)) { logoNudgeY = 0 }
+    }
+
+    // MARK: - Reset
+
+    private func resetAll() {
+        btnOffset  = [120, 120, 120]
+        btnOpacity = [0, 0, 0]
+        btnNudge   = [0, 0, 0]
+        logoNudgeY = 0
     }
 }
 

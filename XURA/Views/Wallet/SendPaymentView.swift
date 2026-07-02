@@ -3,13 +3,15 @@ import SwiftUI
 struct SendPaymentView: View {
     @Environment(AppCoordinator.self) private var coordinator
 
-    @State private var toAddress = ""
-    @State private var amountStr = ""
-    @State private var tagStr    = ""
-    @State private var errorMsg  = ""
+    @State private var toAddress   = ""
+    @State private var amountStr   = ""
+    @State private var tagStr      = ""
+    @State private var errorMsg    = ""
     @State private var successHash = ""
     @State private var isSending   = false
     @State private var showConfirm = false
+    @State private var balance: Decimal? = nil
+    @State private var balanceLoading = false
     @FocusState private var focusedField: Field?
 
     private enum Field { case address, amount, tag }
@@ -20,6 +22,9 @@ struct SendPaymentView: View {
 
             ScrollView {
                 VStack(spacing: 0) {
+                    // ── Balance card ─────────────────────────────────────────
+                    balanceCard.padding(.horizontal, 24).padding(.bottom, 20)
+
                     // ── Address ─────────────────────────────────────────────
                     fieldLabel("Destination Address")
 
@@ -150,6 +155,66 @@ struct SendPaymentView: View {
                 coordinator.scannedQR = nil
             }
         }
+        .task { await fetchBalance() }
+    }
+
+    // MARK: - Balance card
+
+    private var balanceCard: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("YOUR BALANCE")
+                    .font(.montserrat(10, weight: .semibold))
+                    .tracking(1.4)
+                    .foregroundColor(.xuraTextTertiary)
+
+                if balanceLoading {
+                    ProgressView().tint(.xuraCyan).scaleEffect(0.75)
+                        .frame(height: 26)
+                } else {
+                    Text(formattedBalance)
+                        .font(.montserrat(22, weight: .bold))
+                        .foregroundColor(.xuraTextPrimary)
+                }
+            }
+
+            Spacer()
+
+            Button {
+                Task { await fetchBalance() }
+            } label: {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(.xuraCyan)
+                    .rotationEffect(.degrees(balanceLoading ? 360 : 0))
+                    .animation(balanceLoading
+                        ? .linear(duration: 0.8).repeatForever(autoreverses: false)
+                        : .default,
+                        value: balanceLoading)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 14)
+        .background(Color.xuraGlassFill)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16)
+            .strokeBorder(Color.xuraGlassBorder, lineWidth: 0.8))
+    }
+
+    private var formattedBalance: String {
+        guard let b = balance else { return "— XRP" }
+        return String(format: "%.2f XRP", (b as NSDecimalNumber).doubleValue)
+    }
+
+    private func fetchBalance() async {
+        guard let address = UserPrefs.walletAddress else { return }
+        balanceLoading = true
+        do {
+            balance = try await XrplClient.fetchBalance(address: address)
+        } catch XrplError.accountNotFound {
+            balance = 0
+        } catch {}
+        balanceLoading = false
     }
 
     // MARK: - Computed

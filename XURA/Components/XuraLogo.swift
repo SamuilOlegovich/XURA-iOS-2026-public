@@ -1,92 +1,49 @@
 import SwiftUI
 
 struct XuraLogo: View {
-    var size: CGFloat = 130
+    var size: CGFloat = 160
+    /// Delay before pop-in starts. Use > 0 when other animations play first.
+    var animationDelay: TimeInterval = 0.08
 
-    init(size: CGFloat = 130) { self.size = size }
-    init(iconSize: CGFloat, fontSize: CGFloat = 24) { self.size = iconSize * 2.1 }
+    init(size: CGFloat = 160, animationDelay: TimeInterval = 0.08) {
+        self.size = size
+        self.animationDelay = animationDelay
+    }
 
-    // Animation states
-    @State private var appeared  = false  // controls scale + opacity + mask
-    @State private var shimmerX: CGFloat = -1.2  // sweeps left → right
-    @State private var glowPulse = false  // repeating breathe
-    @State private var logoScale: CGFloat = 0.75
+    /// Legacy init used by SplashView and other call sites.
+    init(iconSize: CGFloat, fontSize: CGFloat = 24, animationDelay: TimeInterval = 0.08) {
+        self.size = iconSize * 2.1
+        self.animationDelay = animationDelay
+    }
+
+    @State private var scale:   CGFloat = 0.01
+    @State private var opacity: Double  = 0.0
 
     var body: some View {
         Image("XuraLogo")
             .resizable()
             .scaledToFit()
             .frame(width: size)
-            // Diagonal shimmer streak
-            .overlay(shimmerLayer)
-            // Circular mask reveal from center
-            .mask(revealMask)
-            .scaleEffect(logoScale)
-            .opacity(appeared ? 1.0 : 0.0)
-            // Layered glow: cyan core + pink halo
-            .shadow(color: .xuraCyan.opacity(glowPulse ? 0.50 : 0.05),
-                    radius: glowPulse ? 22 : 4)
-            .shadow(color: .xuraPink.opacity(glowPulse ? 0.18 : 0.0),
-                    radius: glowPulse ? 36 : 0, x: 6, y: 6)
-            .shadow(color: .xuraGold.opacity(glowPulse ? 0.12 : 0.0),
-                    radius: glowPulse ? 28 : 0, x: -4, y: 8)
-            .onAppear { startAnimation() }
-            .onDisappear { resetState() }
+            .scaleEffect(scale)
+            .opacity(opacity)
+            .onAppear  { scheduleAnimation() }
+            .onDisappear { reset() }
     }
 
-    // MARK: - Mask: circle expands from centre
-
-    private var revealMask: some View {
-        Circle()
-            .scaleEffect(appeared ? 4.0 : 0.01)
-            .animation(.spring(response: 0.52, dampingFraction: 0.68), value: appeared)
+    private func reset() {
+        scale   = 0.01
+        opacity = 0.0
     }
 
-    // MARK: - Shimmer: bright diagonal streak sweeps once
-
-    private var shimmerLayer: some View {
-        LinearGradient(
-            colors: [
-                .clear,
-                Color.white.opacity(0.60),
-                Color.white.opacity(0.20),
-                .clear
-            ],
-            startPoint: UnitPoint(x: shimmerX - 0.22, y: 0.10),
-            endPoint:   UnitPoint(x: shimmerX + 0.22, y: 0.90)
-        )
-        .blendMode(.overlay)
-    }
-
-    // MARK: - Animation sequence
-
-    private func resetState() {
-        appeared   = false
-        logoScale  = 0.75
-        shimmerX   = -1.2
-        glowPulse  = false
-    }
-
-    private func startAnimation() {
-        resetState()
-
-        // 1 · Spring pop-in: opacity + scale + mask radial reveal
-        withAnimation(.spring(response: 0.50, dampingFraction: 0.70)) {
-            appeared  = true
-            logoScale = 1.0
-        }
-
-        // 2 · Shimmer streak sweeps L → R (starts after spring settles)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.40) {
-            withAnimation(.easeInOut(duration: 0.68)) {
-                shimmerX = 1.5
-            }
-        }
-
-        // 3 · Glow breathes forever
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.90) {
-            withAnimation(.easeInOut(duration: 1.9).repeatForever(autoreverses: true)) {
-                glowPulse = true
+    // Async delay guarantees the reset state is committed before animation starts.
+    // Without it SwiftUI batches reset + animate in one frame and skips on repeat.
+    private func scheduleAnimation() {
+        reset()
+        DispatchQueue.main.asyncAfter(deadline: .now() + animationDelay) {
+            withAnimation(.easeIn(duration: 0.06)) { opacity = 1.0 }
+            // dampingFraction 0.52 → natural overshoot ~×1.15 then settle at 1.0
+            withAnimation(.spring(response: 0.52, dampingFraction: 0.52)) {
+                scale = 1.0
             }
         }
     }
@@ -96,9 +53,9 @@ struct XuraLogo: View {
     ZStack {
         Color.xuraBlack.ignoresSafeArea()
         VStack(spacing: 40) {
-            XuraLogo(size: 160)
+            XuraLogo(size: 200)
             XuraLogo()
-            XuraLogo(iconSize: 56)
+            XuraLogo(animationDelay: 0.5)
         }
     }
 }
