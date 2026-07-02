@@ -26,8 +26,6 @@ struct NumberGameView: View {
             Color.xuraBlack.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                modeBadge.padding(.top, 12)
-
                 // Multiplier + selection hint
                 HStack(spacing: 12) {
                     Text("WIN  ×36")
@@ -59,7 +57,7 @@ struct NumberGameView: View {
                     betButton
                 }
                 .padding(.horizontal, 24)
-                .padding(.bottom, 40)
+                .padding(.bottom, 16)
             }
         }
         .navigationBarBackButtonHidden(true)
@@ -70,7 +68,10 @@ struct NumberGameView: View {
                 }
             }
             ToolbarItem(placement: .principal) {
-                Text("GUESS THE NUMBER").font(.xuraCardTitle).foregroundColor(.xuraTextPrimary)
+                VStack(spacing: 2) {
+                    Text("GUESS THE NUMBER").font(.xuraCardTitle).foregroundColor(.xuraTextPrimary)
+                    modeBadgeInline
+                }
             }
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button { coordinator.push(.rulesNumber) } label: {
@@ -157,7 +158,7 @@ struct NumberGameView: View {
                 .focused($amountFocused)
                 .padding(.horizontal, 16)
                 .frame(height: 52)
-                .xuraActionCard(border: validDrops != nil ? .xuraSuccess : .xuraGlassBorder)
+                .xuraActionCard(border: validDrops != nil ? .xuraCyan : .xuraGlassBorder)
                 .onChange(of: amountStr) { _, new in
                     amountStr = sanitizeBetInput(new)
                     errorMsg  = ""
@@ -173,10 +174,10 @@ struct NumberGameView: View {
                         .font(.montserrat(12, weight: .semibold))
                         .foregroundColor(.xuraTextPrimary)
                         .frame(maxWidth: .infinity).frame(height: 34)
-                        .background(roundedAmount == Double(chip) ? Color.xuraGold.opacity(0.20) : Color.xuraGlassFill)
+                        .background(roundedAmount == Double(chip) ? Color.xuraCyan.opacity(0.20) : Color.xuraGlassFill)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                         .overlay(RoundedRectangle(cornerRadius: 8)
-                            .strokeBorder(roundedAmount == Double(chip) ? Color.xuraGold : Color.xuraGlassBorder, lineWidth: 0.8))
+                            .strokeBorder(roundedAmount == Double(chip) ? Color.xuraCyan : Color.xuraGlassBorder, lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
                 .animation(.easeInOut(duration: 0.15), value: amountStr)
@@ -195,24 +196,21 @@ struct NumberGameView: View {
                 }
             }
             .frame(height: 56).frame(maxWidth: .infinity)
-            .background(canBet ? Color.xuraGold : Color.xuraGlassFill)
+            .background(canBet ? Color.xuraCyan : Color.xuraGlassFill)
             .clipShape(RoundedRectangle(cornerRadius: 20))
         }
         .disabled(!canBet || isBetting)
         .animation(.easeInOut(duration: 0.2), value: canBet)
     }
 
-    private var modeBadge: some View {
+    private var modeBadgeInline: some View {
         let live = UserPrefs.isLiveMode
-        return HStack(spacing: 6) {
-            Circle().fill(live ? Color.xuraSuccess : Color.xuraWarning).frame(width: 8, height: 8)
-            Text(live ? "LIVE MODE" : "TRIAL MODE")
-                .font(.montserrat(11, weight: .bold)).tracking(1.2)
+        return HStack(spacing: 4) {
+            Circle().fill(live ? Color.xuraSuccess : Color.xuraWarning).frame(width: 5, height: 5)
+            Text(live ? "LIVE" : "TRIAL")
+                .font(.montserrat(9, weight: .bold)).tracking(0.8)
                 .foregroundColor(live ? .xuraSuccess : .xuraWarning)
         }
-        .padding(.horizontal, 12).padding(.vertical, 6)
-        .background((live ? Color.xuraSuccess : Color.xuraWarning).opacity(0.12))
-        .clipShape(Capsule())
     }
 
     // MARK: - Validation (rounds to 0.1 XRP)

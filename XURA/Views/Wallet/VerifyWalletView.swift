@@ -113,7 +113,7 @@ struct VerifyWalletView: View {
                 let pseudoPassword = hash
                 try SeedStorage.save(wallet: wallet, password: pseudoPassword)
                 KeychainHelper.delete("xura_preseed")
-                coordinator.unlockToMain()
+                coordinator.push(.setupReferral)
             } catch {
                 saveError = "Failed to save wallet: \(error.localizedDescription)"
                 isSaving = false

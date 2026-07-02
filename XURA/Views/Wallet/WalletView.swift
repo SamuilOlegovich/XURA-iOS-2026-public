@@ -6,13 +6,16 @@ struct WalletView: View {
     @State private var isLoading = false
     @State private var isMainnet = UserPrefs.isMainnet
 
+    @State private var btnOffset:  [CGFloat] = [120, 120, 120]
+    @State private var btnOpacity: [Double]  = [0, 0, 0]
+
     var body: some View {
         GeometryReader { geo in
             ScrollView {
                 VStack(spacing: 0) {
                     // Logo (tap → games)
                     Button { coordinator.push(.selectGame) } label: {
-                        XuraLogo()
+                        XuraLogo(animationDelay: 0.42)
                     }
                     .buttonStyle(.plain)
                     .padding(.top, 24)
@@ -23,7 +26,7 @@ struct WalletView: View {
 
                     Spacer(minLength: 0)
 
-                    // Action buttons — pushed to the bottom by Spacer
+                    // Action buttons — bottom-to-top cascade entry
                     VStack(spacing: 12) {
                         XuraCardButton(
                             title: "SEND",
@@ -31,6 +34,8 @@ struct WalletView: View {
                             systemIcon: "paperplane.fill",
                             color: .xuraPink
                         ) { coordinator.push(.sendPayment) }
+                        .offset(y: btnOffset[0])
+                        .opacity(btnOpacity[0])
 
                         XuraCardButton(
                             title: "REQUEST",
@@ -38,6 +43,8 @@ struct WalletView: View {
                             systemIcon: "qrcode",
                             color: .xuraCyan
                         ) { coordinator.push(.receivePayment) }
+                        .offset(y: btnOffset[1])
+                        .opacity(btnOpacity[1])
 
                         XuraCardButton(
                             title: "HISTORY",
@@ -45,6 +52,8 @@ struct WalletView: View {
                             systemIcon: "clock.fill",
                             color: .xuraGold
                         ) { coordinator.push(.transactionHistory) }
+                        .offset(y: btnOffset[2])
+                        .opacity(btnOpacity[2])
                     }
                     .padding(.bottom, 40)
                 }
@@ -53,6 +62,24 @@ struct WalletView: View {
             .refreshable { await refreshBalance() }
         }
         .task { await refreshBalance() }
+        .onAppear { playEntryAnimation() }
+    }
+
+    private func playEntryAnimation() {
+        // Reset to hidden first (no animation)
+        btnOffset  = [120, 120, 120]
+        btnOpacity = [0, 0, 0]
+
+        // Bottom → top: HISTORY[2] first, REQUEST[1], SEND[0] last
+        let delays: [Double] = [0.24, 0.12, 0.00]
+        for i in 0..<3 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05 + delays[i]) {
+                withAnimation(.spring(response: 0.48, dampingFraction: 0.72)) {
+                    btnOffset[i]  = 0
+                    btnOpacity[i] = 1
+                }
+            }
+        }
     }
 
     @ViewBuilder

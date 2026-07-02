@@ -3,9 +3,9 @@ import SwiftUI
 struct RestoreWalletView: View {
     @Environment(AppCoordinator.self) private var coordinator
 
-    @State private var seedInput = ""
+    @State private var seedInput   = ""
     @State private var isRestoring = false
-    @State private var error = ""
+    @State private var error       = ""
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -40,6 +40,7 @@ struct RestoreWalletView: View {
                     .focused($focused)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
+                    .disabled(isRestoring)
 
                 if !error.isEmpty {
                     Text(error)
@@ -53,24 +54,50 @@ struct RestoreWalletView: View {
                 Spacer()
 
                 VStack(spacing: 12) {
-                    XuraCardButton(
-                        title: isRestoring ? "RESTORING…" : "RESTORE WALLET",
-                        subtitle: "Decrypt and load your wallet",
-                        systemIcon: "arrow.counterclockwise.circle.fill",
-                        color: .xuraGold
-                    ) {
-                        restore()
+                    Button(action: restore) {
+                        HStack(spacing: 10) {
+                            if isRestoring {
+                                ProgressView().tint(.xuraBlack).scaleEffect(0.85)
+                            } else {
+                                Image(systemName: "arrow.counterclockwise.circle.fill")
+                            }
+                            Text(isRestoring ? "RESTORING…" : "RESTORE WALLET")
+                                .font(.xuraCardTitle)
+                        }
+                        .foregroundColor(.xuraBlack)
+                        .frame(height: 56)
+                        .frame(maxWidth: .infinity)
+                        .background(trimmedSeed.isEmpty || isRestoring ? Color.xuraGlassFill : Color.xuraGold)
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
                     }
                     .disabled(trimmedSeed.isEmpty || isRestoring)
-                    .opacity(trimmedSeed.isEmpty ? 0.5 : 1)
+                    .padding(.horizontal, 24)
+                    .animation(.easeInOut(duration: 0.2), value: isRestoring)
 
                     Button { coordinator.pop() } label: {
                         Text("Back")
                             .font(.xuraBody)
                             .foregroundColor(.xuraTextTertiary)
                     }
+                    .disabled(isRestoring)
                 }
                 .padding(.bottom, 32)
+            }
+
+            // Full-screen loading overlay so user knows it's working
+            if isRestoring {
+                Color.xuraBlack.opacity(0.7).ignoresSafeArea()
+                VStack(spacing: 20) {
+                    ProgressView()
+                        .tint(.xuraGold)
+                        .scaleEffect(1.6)
+                    Text("Restoring wallet…")
+                        .font(.xuraCardTitle)
+                        .foregroundColor(.xuraGold)
+                    Text("This may take a few seconds")
+                        .font(.xuraMicro)
+                        .foregroundColor(.xuraTextTertiary)
+                }
             }
         }
         .navigationBarBackButtonHidden(true)
@@ -87,6 +114,7 @@ struct RestoreWalletView: View {
     }
 
     private func restore() {
+        focused = false
         let seed = trimmedSeed
         guard !seed.isEmpty else { return }
         isRestoring = true
@@ -100,7 +128,7 @@ struct RestoreWalletView: View {
                     return
                 }
                 try SeedStorage.save(wallet: wallet, password: hash)
-                coordinator.unlockToMain()
+                coordinator.push(.setupReferral)
             } catch XRPWallet.WalletError.invalidSeed {
                 error = "Invalid seed phrase. Make sure you entered it correctly (should start with sEd…)"
                 isRestoring = false

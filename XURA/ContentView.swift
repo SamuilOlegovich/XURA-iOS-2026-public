@@ -49,6 +49,8 @@ struct RootView: View {
     @ViewBuilder
     private func routeDestination(_ route: AppRoute) -> some View {
         switch route {
+        case .setupReferral:
+            SetupReferralView()
         case .createWallet:
             CreateWalletView()
         case .verifyWallet:
@@ -75,6 +77,8 @@ struct RootView: View {
             LostView(message: message) { coordinator.popToRoot() }
         case .rouletteGame:
             RouletteGameView()
+        case .slotGame:
+            SlotGameView()
         case .rulesColor:
             RulesColorView()
         case .rulesNumber:

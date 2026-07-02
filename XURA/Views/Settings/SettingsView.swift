@@ -123,19 +123,23 @@ struct SettingsView: View {
     @ViewBuilder
     private func toggle(title: String, subtitle: String, icon: String,
                         color: Color, value: Binding<Bool>) -> some View {
-        HStack(spacing: 16) {
-            Image(systemName: icon)
-                .frame(width: 24)
-                .foregroundColor(color)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.xuraCardTitle).foregroundColor(.xuraTextPrimary)
-                Text(subtitle).font(.xuraMicro).foregroundColor(.xuraTextTertiary)
+        Button { value.wrappedValue.toggle() } label: {
+            HStack(spacing: 16) {
+                Image(systemName: icon)
+                    .frame(width: 24)
+                    .foregroundColor(color)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.xuraCardTitle).foregroundColor(.xuraTextPrimary)
+                    Text(subtitle).font(.xuraMicro).foregroundColor(.xuraTextTertiary)
+                }
+                Spacer()
+                Toggle("", isOn: value).tint(color).allowsHitTesting(false)
             }
-            Spacer()
-            Toggle("", isOn: value).tint(color)
+            .padding(.horizontal, 24)
+            .frame(height: 64)
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, 24)
-        .frame(height: 64)
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder
@@ -157,6 +161,7 @@ struct SettingsView: View {
             }
             .padding(.horizontal, 24)
             .frame(height: 64)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -165,24 +170,31 @@ struct SettingsView: View {
     private func pickerRow<T: Hashable>(title: String, icon: String, color: Color,
                                         options: [T], value: Binding<T>,
                                         label: @escaping (T) -> String) -> some View {
-        HStack(spacing: 16) {
-            Image(systemName: icon)
-                .frame(width: 24)
-                .foregroundColor(color)
-            Text(title).font(.xuraCardTitle).foregroundColor(.xuraTextPrimary)
-            Spacer()
-            Menu {
-                ForEach(options, id: \.self) { opt in
-                    Button(label(opt)) { value.wrappedValue = opt }
-                }
-            } label: {
-                Text(label(value.wrappedValue))
-                    .font(.xuraBody)
-                    .foregroundColor(color)
+        Menu {
+            ForEach(options, id: \.self) { opt in
+                Button(label(opt)) { value.wrappedValue = opt }
             }
+        } label: {
+            HStack(spacing: 16) {
+                Image(systemName: icon)
+                    .frame(width: 24)
+                    .foregroundColor(color)
+                Text(title).font(.xuraCardTitle).foregroundColor(.xuraTextPrimary)
+                Spacer()
+                HStack(spacing: 4) {
+                    Text(label(value.wrappedValue))
+                        .font(.xuraBody)
+                        .foregroundColor(color)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(color.opacity(0.7))
+                }
+            }
+            .padding(.horizontal, 24)
+            .frame(height: 64)
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, 24)
-        .frame(height: 64)
+        .buttonStyle(.plain)
     }
 
     private func timeLabel(_ seconds: Int) -> String {

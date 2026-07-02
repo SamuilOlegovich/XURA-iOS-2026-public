@@ -35,6 +35,14 @@ struct KeychainHelper {
         SecItemDelete(query as CFDictionary)
     }
 
+    static func deleteAll() {
+        let keys = [
+            PrefsKeys.passwordHash, PrefsKeys.passwordSalt,
+            PrefsKeys.encryptedSeed, PrefsKeys.encryptedSeedKey
+        ]
+        keys.forEach { delete($0) }
+    }
+
     static var passwordHash: String? { load(PrefsKeys.passwordHash) }
     static var passwordSalt: String? { load(PrefsKeys.passwordSalt) }
     static var seedExists: Bool      { load(PrefsKeys.encryptedSeed) != nil }

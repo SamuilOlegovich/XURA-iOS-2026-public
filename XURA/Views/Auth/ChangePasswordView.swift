@@ -111,6 +111,7 @@ struct ChangePasswordView: View {
                            prompt: Text(placeholder).foregroundColor(.xuraTextTertiary))
             .font(.montserrat(16))
             .foregroundColor(.white)
+            .keyboardType(.numberPad)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 16)
             .frame(height: 56)

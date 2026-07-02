@@ -57,6 +57,11 @@ struct UserPrefs {
         set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.walletAddress) }
     }
 
+    static var referredBy: String? {
+        get { UserDefaults.standard.string(forKey: PrefsKeys.referredBy) }
+        set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.referredBy) }
+    }
+
     // Referral code assigned by the server (RLT:REF:CODE:{code}).
     // Defaults to "0" (no referral) until the player registers as a referral.
     static var referralCode: String {

@@ -3,9 +3,9 @@ import SwiftUI
 struct SelectGameView: View {
     @Environment(AppCoordinator.self) private var coordinator
 
-    @State private var btnOffset:  [CGFloat] = [120, 120, 120]
-    @State private var btnOpacity: [Double]  = [0, 0, 0]
-    @State private var btnNudge:   [CGFloat] = [0, 0, 0]   // periodic wave: Y jump (negative = up)
+    @State private var btnOffset:  [CGFloat] = [120, 120, 120, 120]
+    @State private var btnOpacity: [Double]  = [0, 0, 0, 0]
+    @State private var btnNudge:   [CGFloat] = [0, 0, 0, 0]   // periodic wave: Y jump (negative = up)
     @State private var logoNudgeY: CGFloat   = 0            // logo Y nudge from wave
     @State private var waveLoop:   Task<Void, Never>? = nil
 
@@ -31,32 +31,37 @@ struct SelectGameView: View {
                 Spacer()
 
                 VStack(spacing: 12) {
-                    XuraCardButton(
-                        title: "ROULETTE",
-                        subtitle: "Bet on numbers, colors & more",
-                        systemIcon: "circle.grid.cross.fill",
-                        color: .xuraGold
-                    ) { coordinator.push(.rouletteGame) }
+                    gameButton(title: "GUESS THE COLOR",
+                               subtitle: "Red or Black?",
+                               color: .xuraPink,
+                               icon: { ColorGuessIcon() },
+                               action: { coordinator.push(.colorGame) })
                     .offset(y: btnOffset[0] + btnNudge[0])
                     .opacity(btnOpacity[0])
 
-                    XuraCardButton(
-                        title: "GUESS THE NUMBER",
-                        subtitle: "Pick a number 1–36",
-                        systemIcon: "number.circle.fill",
-                        color: .xuraCyan
-                    ) { coordinator.push(.numberGame) }
+                    gameButton(title: "GUESS THE NUMBER",
+                               subtitle: "Pick a number 1–36",
+                               color: .xuraCyan,
+                               icon: { NumberGuessIcon() },
+                               action: { coordinator.push(.numberGame) })
                     .offset(y: btnOffset[1] + btnNudge[1])
                     .opacity(btnOpacity[1])
 
-                    XuraCardButton(
-                        title: "GUESS THE COLOR",
-                        subtitle: "Red or Black?",
-                        systemIcon: "circle.lefthalf.filled",
-                        color: .xuraPink
-                    ) { coordinator.push(.colorGame) }
+                    gameButton(title: "ROULETTE",
+                               subtitle: "Bet on numbers, colors & more",
+                               color: .xuraGold,
+                               icon: { RouletteWheelIcon() },
+                               action: { coordinator.push(.rouletteGame) })
                     .offset(y: btnOffset[2] + btnNudge[2])
                     .opacity(btnOpacity[2])
+
+                    gameButton(title: "SLOT MACHINE",
+                               subtitle: "One-armed bandit — coming soon",
+                               color: .xuraMagenta,
+                               icon: { SlotMachineIcon() },
+                               action: { coordinator.push(.slotGame) })
+                    .offset(y: btnOffset[3] + btnNudge[3])
+                    .opacity(btnOpacity[3])
                 }
                 .padding(.bottom, 32)
             }
@@ -71,6 +76,34 @@ struct SelectGameView: View {
             waveLoop = nil
             resetAll()
         }
+    }
+
+    // MARK: - Game button with custom icon
+
+    private func gameButton<Icon: View>(
+        title: String, subtitle: String, color: Color,
+        @ViewBuilder icon: () -> Icon,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.xuraCardTitle)
+                        .foregroundColor(color)
+                    Text(subtitle)
+                        .font(.xuraCardSub)
+                        .foregroundColor(.xuraTextTertiary)
+                }
+                Spacer()
+                icon()
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 84)
+            .xuraActionCard(border: color)
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 24)
     }
 
     // MARK: - Mode badge
@@ -97,9 +130,9 @@ struct SelectGameView: View {
 
     private func playEntryAnimation() {
         resetAll()
-        // Wave bottom → top: COLOR[2] first, NUMBER[1] second, ROULETTE[0] last
-        let delays: [Double] = [0.31, 0.18, 0.05]
-        for i in 0..<3 {
+        // Wave bottom → top: SLOT[3] first, COLOR[2], NUMBER[1], ROULETTE[0] last
+        let delays: [Double] = [0.42, 0.28, 0.14, 0.00]
+        for i in 0..<4 {
             DispatchQueue.main.asyncAfter(deadline: .now() + delays[i]) {
                 withAnimation(.spring(response: 0.48, dampingFraction: 0.72)) {
                     btnOffset[i]  = 0
@@ -143,7 +176,11 @@ struct SelectGameView: View {
         }
 
         // Stagger = 100ms so next button starts just as previous reaches peak
-        jump(2)                                        // COLOR — bottom
+        jump(3)                                        // SLOT — bottom
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        guard !Task.isCancelled else { return }
+
+        jump(2)                                        // COLOR
         try? await Task.sleep(nanoseconds: 100_000_000)
         guard !Task.isCancelled else { return }
 
@@ -166,9 +203,9 @@ struct SelectGameView: View {
     // MARK: - Reset
 
     private func resetAll() {
-        btnOffset  = [120, 120, 120]
-        btnOpacity = [0, 0, 0]
-        btnNudge   = [0, 0, 0]
+        btnOffset  = [120, 120, 120, 120]
+        btnOpacity = [0, 0, 0, 0]
+        btnNudge   = [0, 0, 0, 0]
         logoNudgeY = 0
     }
 }

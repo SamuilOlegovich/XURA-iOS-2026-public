@@ -22,8 +22,6 @@ struct ColorGameView: View {
             Color.xuraBlack.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                modeBadge.padding(.top, 12)
-
                 Spacer()
 
                 // Multiplier + color selection (centered on screen)
@@ -52,18 +50,21 @@ struct ColorGameView: View {
                     betButton
                 }
                 .padding(.horizontal, 24)
-                .padding(.bottom, 40)
+                .padding(.bottom, 16)
             }
         }
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
                 Button { coordinator.pop() } label: {
-                    Image(systemName: "chevron.left").foregroundColor(.xuraCyan)
+                    Image(systemName: "chevron.left").foregroundColor(.xuraPink)
                 }
             }
             ToolbarItem(placement: .principal) {
-                Text("GUESS THE COLOR").font(.xuraCardTitle).foregroundColor(.xuraTextPrimary)
+                VStack(spacing: 2) {
+                    Text("GUESS THE COLOR").font(.xuraCardTitle).foregroundColor(.xuraTextPrimary)
+                    modeBadgeInline
+                }
             }
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button { coordinator.push(.rulesColor) } label: {
@@ -119,7 +120,7 @@ struct ColorGameView: View {
                 .focused($amountFocused)
                 .padding(.horizontal, 16)
                 .frame(height: 52)
-                .xuraActionCard(border: validDrops != nil ? .xuraSuccess : .xuraGlassBorder)
+                .xuraActionCard(border: validDrops != nil ? .xuraPink : .xuraGlassBorder)
                 .onChange(of: amountStr) { _, new in
                     amountStr = sanitizeBetInput(new)
                     errorMsg  = ""
@@ -135,10 +136,10 @@ struct ColorGameView: View {
                         .font(.montserrat(12, weight: .semibold))
                         .foregroundColor(.xuraTextPrimary)
                         .frame(maxWidth: .infinity).frame(height: 34)
-                        .background(roundedAmount == Double(chip) ? Color.xuraGold.opacity(0.20) : Color.xuraGlassFill)
+                        .background(roundedAmount == Double(chip) ? Color.xuraPink.opacity(0.20) : Color.xuraGlassFill)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                         .overlay(RoundedRectangle(cornerRadius: 8)
-                            .strokeBorder(roundedAmount == Double(chip) ? Color.xuraGold : Color.xuraGlassBorder, lineWidth: 0.8))
+                            .strokeBorder(roundedAmount == Double(chip) ? Color.xuraPink : Color.xuraGlassBorder, lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
                 .animation(.easeInOut(duration: 0.15), value: amountStr)
@@ -157,26 +158,21 @@ struct ColorGameView: View {
                 }
             }
             .frame(height: 56).frame(maxWidth: .infinity)
-            .background(canBet
-                ? (selectedColor == .red ? Color.xuraPink : Color.xuraCyan)
-                : Color.xuraGlassFill)
+            .background(canBet ? Color.xuraPink : Color.xuraGlassFill)
             .clipShape(RoundedRectangle(cornerRadius: 20))
         }
         .disabled(!canBet || isBetting)
         .animation(.easeInOut(duration: 0.2), value: canBet)
     }
 
-    private var modeBadge: some View {
+    private var modeBadgeInline: some View {
         let live = UserPrefs.isLiveMode
-        return HStack(spacing: 6) {
-            Circle().fill(live ? Color.xuraSuccess : Color.xuraWarning).frame(width: 8, height: 8)
-            Text(live ? "LIVE MODE" : "TRIAL MODE")
-                .font(.montserrat(11, weight: .bold)).tracking(1.2)
+        return HStack(spacing: 4) {
+            Circle().fill(live ? Color.xuraSuccess : Color.xuraWarning).frame(width: 5, height: 5)
+            Text(live ? "LIVE" : "TRIAL")
+                .font(.montserrat(9, weight: .bold)).tracking(0.8)
                 .foregroundColor(live ? .xuraSuccess : .xuraWarning)
         }
-        .padding(.horizontal, 12).padding(.vertical, 6)
-        .background((live ? Color.xuraSuccess : Color.xuraWarning).opacity(0.12))
-        .clipShape(Capsule())
     }
 
     // MARK: - Validation (rounds to 0.1 XRP)

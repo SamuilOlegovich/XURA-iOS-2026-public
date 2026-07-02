@@ -4,10 +4,14 @@ import SwiftUI
 
 private let rouletteRed: Set<Int> = [1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]
 
-private let cellH:   CGFloat = 40    // number cell height
+private let cellRed   = Color(red: 0.76, green: 0.07, blue: 0.12)   // bright roulette red
+private let cellBlack = Color(red: 0.07, green: 0.03, blue: 0.03)   // near-black, no blue tint
+private let cellGreen = Color(red: 0.04, green: 0.44, blue: 0.16)   // zero green
+
+private let cellH:   CGFloat = 44    // number cell height
 private let cellGap: CGFloat = 2     // gap between cells
-private let sideW:   CGFloat = 38    // dozen / column-bet column width
-private let groupH:  CGFloat = 4 * 40 + 3 * 2   // 166 – spans 4 rows
+private let sideW:   CGFloat = 36    // dozen / column-bet column width
+private let groupH:  CGFloat = 4 * 44 + 3 * 2   // 182 – spans 4 rows
 
 // MARK: - View
 
@@ -15,70 +19,80 @@ struct RouletteGameView: View {
     @Environment(AppCoordinator.self) private var coordinator
 
     @State private var bets: [String: Double] = [:]
-    @State private var chipStr   = "1.0"
+    @State private var chipStr   = ""
     @State private var errorMsg  = ""
     @State private var isBetting = false
     @FocusState private var chipFocused: Bool
 
     private var chipAmount: Double { parseBetAmount(chipStr) }
     private var totalBet: Double { bets.values.reduce(0, +) }
+    private var chipValid: Bool { chipAmount >= 0.1 && chipAmount <= 100 }
     private var canSpin: Bool {
-        !bets.isEmpty && totalBet >= 0.1 && totalBet <= 100 && coordinator.wallet != nil
+        !bets.isEmpty && chipValid && totalBet >= 0.1 && totalBet <= 100 && coordinator.wallet != nil
     }
 
     var body: some View {
         ZStack {
             Color.xuraBlack.ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                modeBadge.padding(.top, 8).padding(.bottom, 4)
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 0) {
+                    Text("Set chip · tap cells to place bets")
+                        .font(.montserrat(10, weight: .semibold))
+                        .foregroundColor(.xuraTextTertiary)
+                        .padding(.bottom, 8)
 
-                // ── Scrollable: table + chip input ───────────────────────────
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(spacing: 0) {
-                        Text("Enter chip value · then tap cells to bet")
-                            .font(.montserrat(10, weight: .semibold))
-                            .foregroundColor(.xuraTextTertiary)
-                            .padding(.bottom, 8)
+                    tableLayout.padding(.horizontal, 6)
 
-                        tableLayout.padding(.horizontal, 6)
+                    outsideBetsRow
+                        .padding(.horizontal, 6)
+                        .padding(.top, cellGap)
+                        .padding(.bottom, 16)
 
-                        outsideBetsRow
-                            .padding(.horizontal, 6)
-                            .padding(.top, cellGap)
-                            .padding(.bottom, 12)
+                    Divider().background(Color.xuraGlassBorder)
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 12)
 
-                        chipSection.padding(.horizontal, 20).padding(.bottom, 6)
+                    amountSection
+                        .padding(.horizontal, 24)
 
-                        if !bets.isEmpty {
-                            betSummaryRow.padding(.horizontal, 20).padding(.bottom, 4)
-                        }
+                    chipRow
+                        .padding(.horizontal, 24)
+                        .padding(.top, 10)
 
-                        if !errorMsg.isEmpty {
-                            Text(errorMsg)
-                                .font(.xuraMicro).foregroundColor(.xuraError)
-                                .multilineTextAlignment(.center)
-                                .padding(.horizontal, 20).padding(.bottom, 4)
-                        }
-
-                        Spacer(minLength: 8)
+                    if !bets.isEmpty {
+                        betSummaryRow
+                            .padding(.horizontal, 24)
+                            .padding(.top, 10)
                     }
-                }
 
-                // ── Spin button fixed at the bottom ──────────────────────────
-                Divider().background(Color.xuraGlassBorder)
-                spinButton.padding(.horizontal, 20).padding(.vertical, 12)
+                    if !errorMsg.isEmpty {
+                        Text(errorMsg)
+                            .font(.xuraMicro).foregroundColor(.xuraError)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 24)
+                            .padding(.top, 4)
+                    }
+
+                    spinButton
+                        .padding(.horizontal, 24)
+                        .padding(.top, 10)
+                        .padding(.bottom, 32)
+                }
             }
         }
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
                 Button { coordinator.pop() } label: {
-                    Image(systemName: "chevron.left").foregroundColor(.xuraCyan)
+                    Image(systemName: "chevron.left").foregroundColor(.xuraGold)
                 }
             }
             ToolbarItem(placement: .principal) {
-                Text("ROULETTE").font(.xuraCardTitle).foregroundColor(.xuraTextPrimary)
+                VStack(spacing: 2) {
+                    Text("ROULETTE").font(.xuraCardTitle).foregroundColor(.xuraTextPrimary)
+                    modeBadgeInline
+                }
             }
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button { coordinator.push(.rulesRoulette) } label: {
@@ -103,21 +117,20 @@ struct RouletteGameView: View {
         VStack(spacing: cellGap) {
 
             // ── Zero row: spans the FULL table width ──────────────────────────
-            betCell(code: "n0", label: "0",
-                    fill: Color(red: 0.04, green: 0.42, blue: 0.14))
+            betCell(code: "n0", label: "0", fill: cellGreen)
                 .frame(height: cellH).frame(maxWidth: .infinity)
 
             // ── Number rows + side panels ──────────────────────────────────────
             HStack(alignment: .top, spacing: cellGap) {
 
-                // Left: dozen bets — flush with row 1 (no top spacer)
+                // Left: dozen bets
                 VStack(spacing: cellGap) {
                     sideCell(code: "d1", label: "1–12",
-                             fill: Color(red: 0.20, green: 0.10, blue: 0.38))
+                             fill: Color(red: 0.12, green: 0.06, blue: 0.22))
                     sideCell(code: "d2", label: "13–24",
-                             fill: Color(red: 0.20, green: 0.10, blue: 0.38))
+                             fill: Color(red: 0.12, green: 0.06, blue: 0.22))
                     sideCell(code: "d3", label: "25–36",
-                             fill: Color(red: 0.20, green: 0.10, blue: 0.38))
+                             fill: Color(red: 0.12, green: 0.06, blue: 0.22))
                 }
 
                 // Centre: numbers 1–36 in 12 rows × 3 cols
@@ -128,9 +141,7 @@ struct RouletteGameView: View {
                                 let n = row * 3 + col
                                 betCell(
                                     code: "n\(n)", label: "\(n)",
-                                    fill: rouletteRed.contains(n)
-                                        ? Color(red: 0.46, green: 0.03, blue: 0.07)
-                                        : Color(white: 0.05)
+                                    fill: rouletteRed.contains(n) ? cellRed : cellBlack
                                 )
                                 .frame(maxWidth: .infinity)
                             }
@@ -139,14 +150,14 @@ struct RouletteGameView: View {
                     }
                 }
 
-                // Right: column bets (2:1) — flush with row 1 (no top spacer)
+                // Right: column bets (2:1)
                 VStack(spacing: cellGap) {
                     sideCell(code: "c3", label: "2:1",
-                             fill: Color(red: 0.05, green: 0.22, blue: 0.40))
+                             fill: Color(red: 0.04, green: 0.16, blue: 0.30))
                     sideCell(code: "c2", label: "2:1",
-                             fill: Color(red: 0.05, green: 0.22, blue: 0.40))
+                             fill: Color(red: 0.04, green: 0.16, blue: 0.30))
                     sideCell(code: "c1", label: "2:1",
-                             fill: Color(red: 0.05, green: 0.22, blue: 0.40))
+                             fill: Color(red: 0.04, green: 0.16, blue: 0.30))
                 }
             }
         }
@@ -156,14 +167,12 @@ struct RouletteGameView: View {
 
     private var outsideBetsRow: some View {
         HStack(spacing: cellGap) {
-            outCell(code: "l", label: "1-18",  fill: Color(white: 0.15))
-            outCell(code: "e", label: "EVEN",   fill: Color(white: 0.11))
-            outCell(code: "r", label: "●",
-                    fill: Color(red: 0.46, green: 0.03, blue: 0.07), fontSize: 14)
-            outCell(code: "b", label: "●",
-                    fill: Color(white: 0.05), fontSize: 14)
-            outCell(code: "o", label: "ODD",   fill: Color(white: 0.11))
-            outCell(code: "h", label: "19-36", fill: Color(white: 0.15))
+            outCell(code: "l", label: "1-18",  fill: Color(white: 0.14))
+            outCell(code: "e", label: "EVEN",   fill: Color(white: 0.10))
+            outCell(code: "r", label: "●",      fill: cellRed,   fontSize: 16)
+            outCell(code: "b", label: "●",      fill: cellBlack, fontSize: 16)
+            outCell(code: "o", label: "ODD",   fill: Color(white: 0.10))
+            outCell(code: "h", label: "19-36", fill: Color(white: 0.14))
         }
     }
 
@@ -177,13 +186,13 @@ struct RouletteGameView: View {
             ZStack {
                 fill
                 if active { Color.xuraGold.opacity(0.26) }
-                VStack(spacing: 0) {
+                VStack(spacing: 1) {
                     Text(label)
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.system(size: 14, weight: .bold))
                         .foregroundColor(.xuraGold)
                     if active, let v = bets[code] {
                         Text(String(format: "%.1f", v))
-                            .font(.system(size: 7, weight: .bold))
+                            .font(.system(size: 8, weight: .bold))
                             .foregroundColor(.white)
                     }
                 }
@@ -191,9 +200,10 @@ struct RouletteGameView: View {
             .clipShape(RoundedRectangle(cornerRadius: 3))
             .overlay(
                 RoundedRectangle(cornerRadius: 3)
-                    .strokeBorder(active ? Color.xuraGold : Color.white.opacity(0.14),
-                                  lineWidth: active ? 1.2 : 0.4)
+                    .strokeBorder(active ? Color.xuraGold : Color.white.opacity(0.10),
+                                  lineWidth: active ? 1.5 : 0.5)
             )
+            .shadow(color: active ? Color.xuraGold.opacity(0.4) : .clear, radius: 4)
         }
         .buttonStyle(.plain)
         .animation(.easeInOut(duration: 0.12), value: active)
@@ -209,14 +219,17 @@ struct RouletteGameView: View {
                 if active { Color.xuraGold.opacity(0.26) }
                 VStack(spacing: 2) {
                     Text(label)
-                        .font(.system(size: 8, weight: .bold))
+                        .font(.system(size: 9, weight: .bold))
                         .foregroundColor(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .frame(width: groupH - 8)
                         .rotationEffect(.degrees(-90))
-                        .fixedSize()
+                        .frame(width: sideW - 4)
                     if active, let v = bets[code] {
                         Text(String(format: "%.1f", v))
                             .font(.system(size: 7, weight: .bold))
-                            .foregroundColor(.white)
+                            .foregroundColor(.xuraGold)
                     }
                 }
             }
@@ -279,61 +292,59 @@ struct RouletteGameView: View {
         }
     }
 
-    // MARK: - Chip section
+    // MARK: - Amount section (matches NumberGame / ColorGame)
 
-    private let presets: [Double] = [0.1, 0.5, 1, 5, 10, 20]
-
-    private var chipSection: some View {
+    private var amountSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("CHIP VALUE (XRP)")
-                    .font(.montserrat(10, weight: .bold)).tracking(1.2)
+                Text("BET AMOUNT (XRP)")
+                    .font(.xuraMicro).tracking(1.2)
                     .foregroundColor(.xuraTextTertiary)
                 Spacer()
                 if !bets.isEmpty {
                     Button {
                         withAnimation { bets.removeAll(); errorMsg = "" }
                     } label: {
-                        Label("Clear", systemImage: "xmark.circle.fill")
+                        Label("Clear bets", systemImage: "xmark.circle.fill")
                             .font(.xuraMicro).foregroundColor(.xuraError)
                     }
                     .buttonStyle(.plain)
                 }
             }
 
-            HStack(spacing: 6) {
-                TextField("", text: $chipStr,
-                          prompt: Text("1.0").foregroundColor(.xuraTextTertiary))
-                    .font(.montserrat(13, weight: .bold))
-                    .foregroundColor(.xuraGold)
-                    .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.center)
-                    .focused($chipFocused)
-                    .frame(width: 56, height: 34)
-                    .background(Color.xuraGlassFill)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8)
-                        .strokeBorder(chipFocused ? Color.xuraGold : Color.xuraGlassBorder,
-                                      lineWidth: 0.8))
-                    .onChange(of: chipStr) { _, new in
-                        chipStr  = sanitizeBetInput(new)
-                        errorMsg = ""
-                    }
-
-                ForEach(presets, id: \.self) { c in
-                    let lbl    = c < 1 ? String(format: "%.1f", c) : String(Int(c))
-                    let active = chipAmount == c
-                    Button { chipStr = lbl; chipFocused = false } label: {
-                        Text(lbl)
-                            .font(.montserrat(11, weight: .bold))
-                            .foregroundColor(active ? .xuraBlack : .xuraTextPrimary)
-                            .frame(maxWidth: .infinity).frame(height: 34)
-                            .background(active ? Color.xuraGold : Color.xuraGlassFill)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                    }
-                    .buttonStyle(.plain)
-                    .animation(.easeInOut(duration: 0.12), value: active)
+            TextField("", text: $chipStr,
+                      prompt: Text("0.0").foregroundColor(.xuraTextTertiary))
+                .font(.montserrat(22, weight: .semibold))
+                .foregroundColor(.white)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.center)
+                .focused($chipFocused)
+                .padding(.horizontal, 16)
+                .frame(height: 52)
+                .xuraActionCard(border: chipValid ? .xuraGold : .xuraGlassBorder)
+                .onChange(of: chipStr) { _, new in
+                    chipStr  = sanitizeBetInput(new)
+                    errorMsg = ""
                 }
+        }
+    }
+
+    private var chipRow: some View {
+        HStack(spacing: 8) {
+            ForEach(["0.1", "0.5", "1.0", "2.0", "5.0"], id: \.self) { chip in
+                let active = chipAmount == (Double(chip) ?? 0)
+                Button { chipStr = chip; chipFocused = false } label: {
+                    Text(chip)
+                        .font(.montserrat(12, weight: .semibold))
+                        .foregroundColor(.xuraTextPrimary)
+                        .frame(maxWidth: .infinity).frame(height: 34)
+                        .background(active ? Color.xuraGold.opacity(0.20) : Color.xuraGlassFill)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8)
+                            .strokeBorder(active ? Color.xuraGold : Color.xuraGlassBorder, lineWidth: 0.8))
+                }
+                .buttonStyle(.plain)
+                .animation(.easeInOut(duration: 0.15), value: active)
             }
         }
     }
@@ -390,19 +401,16 @@ struct RouletteGameView: View {
         .animation(.easeInOut(duration: 0.2), value: canSpin)
     }
 
-    // MARK: - Mode badge
+    // MARK: - Mode badge (compact, for toolbar)
 
-    private var modeBadge: some View {
+    private var modeBadgeInline: some View {
         let live = UserPrefs.isLiveMode
-        return HStack(spacing: 6) {
-            Circle().fill(live ? Color.xuraSuccess : Color.xuraWarning).frame(width: 8, height: 8)
-            Text(live ? "LIVE MODE" : "TRIAL MODE")
-                .font(.montserrat(11, weight: .bold)).tracking(1.2)
+        return HStack(spacing: 4) {
+            Circle().fill(live ? Color.xuraSuccess : Color.xuraWarning).frame(width: 5, height: 5)
+            Text(live ? "LIVE" : "TRIAL")
+                .font(.montserrat(9, weight: .bold)).tracking(0.8)
                 .foregroundColor(live ? .xuraSuccess : .xuraWarning)
         }
-        .padding(.horizontal, 12).padding(.vertical, 5)
-        .background((live ? Color.xuraSuccess : Color.xuraWarning).opacity(0.12))
-        .clipShape(Capsule())
     }
 
     // MARK: - Helpers

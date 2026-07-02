@@ -15,11 +15,22 @@ struct TransactionHistoryView: View {
             Color.xuraBlack.ignoresSafeArea()
 
             Group {
-                if isLoading && records.isEmpty {
-                    ProgressView().tint(.xuraCyan)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if records.isEmpty {
-                    emptyState
+                if records.isEmpty {
+                    GeometryReader { geo in
+                        ScrollView {
+                            Group {
+                                if isLoading {
+                                    ProgressView().tint(.xuraCyan)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.top, 120)
+                                } else {
+                                    emptyState
+                                }
+                            }
+                            .frame(minHeight: geo.size.height)
+                        }
+                        .refreshable { await load() }
+                    }
                 } else {
                     List(records) { tx in
                         TxRowView(tx: tx)

@@ -22,11 +22,15 @@ enum AppRoute: Hashable {
     case scanQR
     case transactionHistory
 
+    // Onboarding post-setup
+    case setupReferral
+
     // Games
     case selectGame
     case colorGame
     case numberGame
     case rouletteGame
+    case slotGame
     case flasher(winNumber: Int?, isWin: Bool, amount: String)
     case win(message: String)
     case lost(message: String)

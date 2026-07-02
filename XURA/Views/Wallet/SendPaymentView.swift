@@ -130,6 +130,7 @@ struct SendPaymentView: View {
                 }
                 .padding(.top, 16)
             }
+            .refreshable { await fetchBalance() }
         }
         .navigationBarBackButtonHidden(true)
         .toolbar {
@@ -158,47 +159,26 @@ struct SendPaymentView: View {
         .task { await fetchBalance() }
     }
 
-    // MARK: - Balance card
+    // MARK: - Balance display
 
     private var balanceCard: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("YOUR BALANCE")
-                    .font(.montserrat(10, weight: .semibold))
-                    .tracking(1.4)
-                    .foregroundColor(.xuraTextTertiary)
+        VStack(spacing: 6) {
+            Text("YOUR BALANCE")
+                .font(.montserrat(10, weight: .semibold))
+                .tracking(1.4)
+                .foregroundColor(.xuraTextTertiary)
 
-                if balanceLoading {
-                    ProgressView().tint(.xuraCyan).scaleEffect(0.75)
-                        .frame(height: 26)
-                } else {
-                    Text(formattedBalance)
-                        .font(.montserrat(22, weight: .bold))
-                        .foregroundColor(.xuraTextPrimary)
-                }
+            if balanceLoading {
+                ProgressView().tint(.xuraCyan)
+                    .frame(height: 36)
+            } else {
+                Text(formattedBalance)
+                    .font(.montserrat(32, weight: .bold))
+                    .foregroundColor(.xuraTextPrimary)
             }
-
-            Spacer()
-
-            Button {
-                Task { await fetchBalance() }
-            } label: {
-                Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.xuraCyan)
-                    .rotationEffect(.degrees(balanceLoading ? 360 : 0))
-                    .animation(balanceLoading
-                        ? .linear(duration: 0.8).repeatForever(autoreverses: false)
-                        : .default,
-                        value: balanceLoading)
-            }
-            .buttonStyle(.plain)
         }
-        .padding(.horizontal, 16).padding(.vertical, 14)
-        .background(Color.xuraGlassFill)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16)
-            .strokeBorder(Color.xuraGlassBorder, lineWidth: 0.8))
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 16)
     }
 
     private var formattedBalance: String {

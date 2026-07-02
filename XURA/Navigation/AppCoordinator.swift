@@ -12,6 +12,14 @@ final class AppCoordinator {
     let inactivityGuard = InactivityGuard()
 
     func startup() {
+        // UserDefaults is wiped on reinstall; Keychain is not.
+        // If this key is absent it means a fresh install — clear stale Keychain data.
+        let installedKey = "xura_installed"
+        if !UserDefaults.standard.bool(forKey: installedKey) {
+            KeychainHelper.deleteAll()
+            UserDefaults.standard.set(true, forKey: installedKey)
+        }
+
         guard UserPrefs.onboardingSeen else { root = .onboarding; return }
         guard KeychainHelper.passwordHash != nil else { root = .setPassword; return }
         guard KeychainHelper.seedExists else { root = .restoreOrCreate; return }
@@ -19,10 +27,10 @@ final class AppCoordinator {
     }
 
     func unlockToMain() {
-        // The seed is always saved with passwordHash as the "password" key
         if let hash = KeychainHelper.passwordHash {
             wallet = try? SeedStorage.load(password: hash)
         }
+        path = NavigationPath()
         root = .main
         inactivityGuard.unlock()
     }

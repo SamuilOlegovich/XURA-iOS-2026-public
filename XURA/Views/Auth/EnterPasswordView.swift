@@ -26,6 +26,7 @@ struct EnterPasswordView: View {
                 SecureField("", text: $password, prompt: Text("Password").foregroundColor(.xuraTextTertiary))
                     .font(.montserrat(16))
                     .foregroundColor(.white)
+                    .keyboardType(.numberPad)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 16)
                     .frame(height: 56)
