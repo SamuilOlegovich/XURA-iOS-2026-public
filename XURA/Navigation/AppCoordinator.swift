@@ -1,13 +1,21 @@
 import SwiftUI
 import Observation
 
+struct PendingGameResult: Equatable {
+    let isWin:   Bool
+    let message: String
+}
+
 @Observable
 @MainActor
 final class AppCoordinator {
-    var root:      AppRoot = .splash
-    var path       = NavigationPath()
-    var wallet:    XRPWallet?
-    var scannedQR: String? = nil   // set by ScanQRView, consumed by SendPaymentView
+    var root:               AppRoot = .splash
+    var path                = NavigationPath()
+    var wallet:             XRPWallet?
+    var scannedQR:          String? = nil
+    var pendingGameResult:  PendingGameResult? = nil
+
+    private var liveWaitTask: Task<Void, Never>? = nil
 
     let inactivityGuard = InactivityGuard()
 
@@ -52,5 +60,50 @@ final class AppCoordinator {
 
     func popToRoot() {
         path = NavigationPath()
+    }
+
+    func startLiveBackgroundWait() {
+        liveWaitTask?.cancel()
+        liveWaitTask = Task { @MainActor in
+            // Brief pause so any in-progress WebSocket wait cancellation propagates through
+            // the XrplWebSocket actor before we register a new continuation.
+            try? await Task.sleep(for: .milliseconds(200))
+            do {
+                let event = try await XrplWebSocket.shared.waitForPayment(
+                    timeout: TimeInterval(UserPrefs.betTimeout)
+                )
+                pendingGameResult = parseLiveResult(event)
+            } catch {
+                // timeout or cancelled — ignore
+            }
+        }
+    }
+
+    private func parseLiveResult(_ event: [String: Any]) -> PendingGameResult? {
+        guard let tx    = event["transaction"] as? [String: Any],
+              let memos = tx["Memos"] as? [[String: Any]],
+              let memo  = memos.first?["Memo"] as? [String: Any],
+              let hex   = memo["MemoData"] as? String,
+              let bytes = Data(hexString: hex),
+              let text  = String(data: bytes, encoding: .utf8)?.uppercased()
+        else { return nil }
+
+        let meta   = event["meta"] as? [String: Any]
+        let drops  = (meta?["delivered_amount"] as? String).flatMap(UInt64.init) ?? 0
+        let xrpStr = String(format: "+%.6f XRP", Double(drops) / 1_000_000)
+
+        let parts = text.components(separatedBy: ":")
+        var win   = false
+
+        if text.hasPrefix("RLT:") {
+            if parts.count >= 3 {
+                win = parts[1] == "LOTTO" || parts[2] == "WIN"
+            }
+        } else {
+            let cmd = parts[0]
+            win = cmd == "WIN" || cmd == "JKPT" || cmd == "LOTO"
+        }
+
+        return PendingGameResult(isWin: win, message: win ? xrpStr : "")
     }
 }

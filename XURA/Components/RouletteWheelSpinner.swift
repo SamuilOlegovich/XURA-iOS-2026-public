@@ -18,29 +18,60 @@ func rouletteNumColor(_ n: Int) -> Color {
 // MARK: - Spinning wheel
 
 struct RouletteWheelSpinner: View {
-    let targetNumber: Int
+    // nil = idle spin (LIVE mode: waiting for server result)
+    // non-nil = spin to this exact number (TRIAL mode, or when server result arrives)
+    var targetNumber: Int?
     var onSpinComplete: ((Int) -> Void)? = nil
 
-    @State private var rotation:    Double = 0
-    @State private var shownResult: Int?   = nil
+    @State private var rotation:       Double = 0
+    @State private var shownResult:    Int?   = nil
+    @State private var spinTask:       Task<Void, Never>? = nil
+    @State private var idleTask:       Task<Void, Never>? = nil
+    @State private var isIdleSpinning: Bool   = false
 
     private let sectorDeg: Double = 360.0 / 37.0
+
+    private var centerColor: Color {
+        guard let n = shownResult else { return Color(red: 0.05, green: 0.03, blue: 0.08) }
+        if n == 0 { return Color(red: 0.04, green: 0.44, blue: 0.16) }
+        return rouletteRedNums.contains(n)
+            ? Color(red: 0.76, green: 0.07, blue: 0.12)
+            : Color(red: 0.09, green: 0.04, blue: 0.04)
+    }
 
     var body: some View {
         GeometryReader { geo in
             wheelContent(in: geo)
         }
-        .onAppear { spinTo(targetNumber) }
+        .onAppear {
+            if let n = targetNumber {
+                spinTo(n)           // TRIAL: number known upfront
+            } else {
+                startIdleSpin()     // LIVE: spin until server responds
+            }
+        }
+        .onChange(of: targetNumber) { _, n in
+            guard let n, isIdleSpinning else { return }
+            isIdleSpinning = false
+            idleTask?.cancel()
+            landFrom(currentRotation: rotation, on: n)
+        }
+        .onDisappear {
+            isIdleSpinning = false
+            idleTask?.cancel()
+            spinTask?.cancel()
+        }
     }
 
     @ViewBuilder
     private func wheelContent(in geo: GeometryProxy) -> some View {
-        let diam   = min(geo.size.width, geo.size.height)
-        let r      = max(diam / 2, 1)
-        let rOuter = r * 0.934
-        let rInner = r * 0.386
-        let rNum   = r * 0.762
-        let ringW  = r * 0.057
+        let diam    = min(geo.size.width, geo.size.height)
+        let r       = max(diam / 2, 1)
+        let rOuter  = r * 0.934
+        let rInner  = r * 0.386
+        let rMid    = r * 0.730
+        let rNum    = r * 0.855
+        let ringW   = r * 0.057
 
         ZStack {
             // ── Spinning disc ─────────────────────────────────────────
@@ -71,7 +102,6 @@ struct RouletteWheelSpinner: View {
                         }
                         ctx.fill(path, with: .color(fill))
 
-                        // Divider line between sectors
                         let sRad = s * .pi / 180
                         var line = Path()
                         line.move(to:    CGPoint(x: c.x + cos(sRad) * rInner,
@@ -88,7 +118,7 @@ struct RouletteWheelSpinner: View {
                     let mid = Double(i) * sectorDeg + sectorDeg / 2 - 90
                     let rad = mid * .pi / 180
                     Text("\(rouletteWheelOrder[i])")
-                        .font(.system(size: r * 0.108, weight: .bold, design: .rounded))
+                        .font(.system(size: r * 0.082, weight: .bold, design: .rounded))
                         .foregroundColor(Color(red: 1.0, green: 0.84, blue: 0.28))
                         .rotationEffect(.degrees(mid + 90))
                         .position(x: r + cos(rad) * rNum,
@@ -97,7 +127,8 @@ struct RouletteWheelSpinner: View {
 
                 // Donut hole cover
                 Circle()
-                    .fill(Color(red: 0.05, green: 0.03, blue: 0.08))
+                    .fill(centerColor)
+                    .animation(.easeInOut(duration: 0.5), value: shownResult)
                     .frame(width: rInner * 2 - 2, height: rInner * 2 - 2)
             }
             .rotationEffect(.degrees(rotation))
@@ -119,24 +150,44 @@ struct RouletteWheelSpinner: View {
                 )
                 .frame(width: diam, height: diam)
 
-            // Inner rim accent line
+            // Middle gold ring
             Circle()
                 .strokeBorder(
-                    Color(red: 0.62, green: 0.42, blue: 0.08).opacity(0.55),
-                    lineWidth: 1.2
+                    AngularGradient(gradient: Gradient(stops: [
+                        .init(color: Color(red: 1.00, green: 0.80, blue: 0.24), location: 0.00),
+                        .init(color: Color(red: 0.58, green: 0.34, blue: 0.06), location: 0.25),
+                        .init(color: Color(red: 1.00, green: 0.80, blue: 0.24), location: 0.50),
+                        .init(color: Color(red: 0.58, green: 0.34, blue: 0.06), location: 0.75),
+                        .init(color: Color(red: 1.00, green: 0.80, blue: 0.24), location: 1.00),
+                    ]), center: .center),
+                    lineWidth: r * 0.026
                 )
-                .frame(width: rInner * 2 + 2, height: rInner * 2 + 2)
+                .frame(width: rMid * 2, height: rMid * 2)
 
-            // Result number in center (appears after spin)
+            // Inner center ring
+            Circle()
+                .strokeBorder(
+                    AngularGradient(gradient: Gradient(stops: [
+                        .init(color: Color(red: 1.00, green: 0.80, blue: 0.24), location: 0.00),
+                        .init(color: Color(red: 0.58, green: 0.34, blue: 0.06), location: 0.25),
+                        .init(color: Color(red: 1.00, green: 0.80, blue: 0.24), location: 0.50),
+                        .init(color: Color(red: 0.58, green: 0.34, blue: 0.06), location: 0.75),
+                        .init(color: Color(red: 1.00, green: 0.80, blue: 0.24), location: 1.00),
+                    ]), center: .center),
+                    lineWidth: r * 0.022
+                )
+                .frame(width: rInner * 2 + r * 0.022, height: rInner * 2 + r * 0.022)
+
+            // Result number in center
             if let n = shownResult {
                 Text("\(n)")
                     .font(.system(size: r * 0.46, weight: .black, design: .rounded))
-                    .foregroundColor(rouletteNumColor(n))
-                    .shadow(color: rouletteNumColor(n).opacity(0.85), radius: 12)
+                    .foregroundColor(Color(red: 1.0, green: 0.84, blue: 0.28))
+                    .shadow(color: Color(red: 1.0, green: 0.84, blue: 0.28).opacity(0.85), radius: 12)
                     .transition(.scale(scale: 0.15).combined(with: .opacity))
             }
 
-            // Pointer triangle (tip points DOWN into wheel)
+            // Pointer triangle
             RoulettePointerShape()
                 .fill(Color(red: 0.08, green: 0.90, blue: 0.28))
                 .shadow(color: Color.green.opacity(0.8), radius: 6)
@@ -149,29 +200,69 @@ struct RouletteWheelSpinner: View {
 
     // MARK: - Spin logic
 
+    // TRIAL mode: number is known upfront, spin directly to it
     private func spinTo(_ number: Int) {
-        shownResult = nil
-        rotation    = 0
-
+        spinTask?.cancel()
         let idx    = rouletteWheelOrder.firstIndex(of: number) ?? 0
         let land   = Double(idx) * sectorDeg + sectorDeg / 2
         let spins  = Double(Int.random(in: 7...10))
         let target = -(spins * 360 + land)
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
-            withAnimation(.easeOut(duration: 5.0)) {
-                rotation = target
+        spinTask = Task { @MainActor in
+            do {
+                shownResult = nil
+                rotation    = 0
+                try await Task.sleep(for: .milliseconds(60))
+                withAnimation(.easeOut(duration: 5.0)) { rotation = target }
+                try await Task.sleep(for: .milliseconds(5_340))
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.55)) {
+                    shownResult = number
+                }
+                try await Task.sleep(for: .milliseconds(1_600))
+                onSpinComplete?(number)
+            } catch {
+                // cancelled — view disappeared or Skip was pressed
             }
         }
+    }
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5.4) {
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.55)) {
-                shownResult = number
+    // LIVE mode: spin continuously at idle speed until number arrives
+    private func startIdleSpin() {
+        isIdleSpinning = true
+        idleTask = Task { @MainActor in
+            do {
+                while true {
+                    try await Task.sleep(nanoseconds: 16_666_667)  // ~60 fps
+                    rotation -= 3.5
+                }
+            } catch {
+                // Task cancelled — number arrived or view disappeared
             }
         }
+    }
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 7.0) {
-            onSpinComplete?(number)
+    // LIVE mode: server result arrived — decelerate from current rotation and land on number
+    private func landFrom(currentRotation current: Double, on number: Int) {
+        let idx      = rouletteWheelOrder.firstIndex(of: number) ?? 0
+        let land     = Double(idx) * sectorDeg + sectorDeg / 2
+        // current is negative (e.g. -1234°). Compute target so wheel does 5-7 more full rotations
+        // and ends with sector[idx] under the pointer.
+        let fullDone = floor(-current / 360.0)
+        let extra    = Double(Int.random(in: 5...7))
+        let target   = -((fullDone + extra + 1) * 360.0 + land)
+
+        spinTask = Task { @MainActor in
+            do {
+                withAnimation(.easeOut(duration: 5.0)) { rotation = target }
+                try await Task.sleep(for: .milliseconds(5_340))
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.55)) {
+                    shownResult = number
+                }
+                try await Task.sleep(for: .milliseconds(1_600))
+                onSpinComplete?(number)
+            } catch {
+                // cancelled — Skip was pressed after number arrived
+            }
         }
     }
 }
@@ -181,7 +272,7 @@ struct RouletteWheelSpinner: View {
 private struct RoulettePointerShape: Shape {
     func path(in rect: CGRect) -> Path {
         var p = Path()
-        p.move(to:    CGPoint(x: rect.midX, y: rect.maxY))  // tip (points down)
+        p.move(to:    CGPoint(x: rect.midX, y: rect.maxY))
         p.addLine(to: CGPoint(x: rect.minX, y: rect.minY))
         p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
         p.closeSubpath()

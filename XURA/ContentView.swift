@@ -41,6 +41,15 @@ struct RootView: View {
                         }
                 }
                 .environment(coordinator)
+                .overlay {
+                    ZStack {
+                        if let result = coordinator.pendingGameResult {
+                            GameResultOverlay(result: result)
+                                .environment(coordinator)
+                        }
+                    }
+                    .animation(.easeInOut(duration: 0.35), value: coordinator.pendingGameResult)
+                }
             }
         }
         .animation(.easeInOut(duration: 0.35), value: coordinator.root)
@@ -69,12 +78,10 @@ struct RootView: View {
             ColorGameView()
         case .numberGame:
             NumberGameView()
-        case .flasher(_, _, let amount):
-            FlasherView(betAmount: amount)
         case .win(let message):
-            WinView(message: message) { coordinator.popToRoot() }
+            WinView(message: message) { coordinator.pop() }
         case .lost(let message):
-            LostView(message: message) { coordinator.popToRoot() }
+            LostView(message: message) { coordinator.pop() }
         case .rouletteGame:
             RouletteGameView()
         case .slotGame:

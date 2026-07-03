@@ -22,6 +22,13 @@ struct NumberGameView: View {
     @State private var gameBalance: Decimal? = nil
     @FocusState private var amountFocused: Bool
 
+    @State private var showWheel:     Bool   = false
+    @State private var wheelNum:      Int?   = nil
+    @State private var spinID:        Int    = 0
+    @State private var pendingWon:    Bool   = false
+    @State private var pendingDisplay: String = ""
+    @State private var liveWaitTask:  Task<Void, Never>? = nil
+
     var body: some View {
         ZStack {
             Color.xuraBlack.ignoresSafeArea()
@@ -84,8 +91,75 @@ struct NumberGameView: View {
                 }
             }
         }
+        .overlay {
+            if showWheel {
+                wheelOverlay
+                    .transition(.opacity)
+                    .zIndex(10)
+            }
+        }
         .onTapGesture { amountFocused = false }
         .onAppear { Task { await loadBalance() } }
+    }
+
+    private var canSkip: Bool {
+        UserPrefs.isLiveMode ? wheelNum == nil : true
+    }
+
+    private var wheelOverlay: some View {
+        ZStack {
+            Color.xuraBlack.ignoresSafeArea()
+            VStack(spacing: 0) {
+                Spacer()
+                RouletteWheelSpinner(targetNumber: wheelNum) { _ in
+                    withAnimation(.easeOut(duration: 0.3)) { showWheel = false }
+                    if pendingWon {
+                        coordinator.push(.win(message: pendingDisplay))
+                    } else {
+                        coordinator.push(.lost(message: ""))
+                    }
+                }
+                .id(spinID)
+                .aspectRatio(1, contentMode: .fit)
+                .padding(.horizontal, 24)
+                Spacer()
+                Text(UserPrefs.isLiveMode && wheelNum == nil
+                     ? "Waiting for server result..."
+                     : "Result is being calculated...")
+                    .font(.xuraMicro)
+                    .foregroundColor(.xuraTextTertiary)
+                    .padding(.bottom, 16)
+                if canSkip {
+                    skipButton
+                        .padding(.bottom, 48)
+                }
+            }
+        }
+    }
+
+    private var skipButton: some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.25)) { showWheel = false }
+            if UserPrefs.isLiveMode {
+                liveWaitTask?.cancel()
+                coordinator.startLiveBackgroundWait()
+            } else {
+                let won = pendingWon; let display = pendingDisplay
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(2))
+                    coordinator.pendingGameResult = PendingGameResult(isWin: won, message: display)
+                }
+            }
+        } label: {
+            Text("SKIP")
+                .font(.montserrat(13, weight: .semibold))
+                .foregroundColor(.xuraTextTertiary)
+                .padding(.horizontal, 32)
+                .padding(.vertical, 12)
+                .background(Color.xuraGlassFill)
+                .clipShape(Capsule())
+                .overlay(Capsule().strokeBorder(Color.xuraGlassBorder, lineWidth: 0.5))
+        }
     }
 
     private func loadBalance() async {
@@ -256,20 +330,24 @@ struct NumberGameView: View {
         errorMsg      = ""
         amountFocused = false
 
-        // TRIAL mode: local result, no transaction
+        // TRIAL mode: result known locally, spin to that number
         if !UserPrefs.isLiveMode {
             let result = Int.random(in: 0...36)
             let won    = result == number
             let amount = roundedAmount
             UserPrefs.trialBalance -= amount
             if won { UserPrefs.trialBalance += amount * 36 }
-            gameBalance = Decimal(UserPrefs.trialBalance)
-            let display = String(format: "%.1f XRP", amount)
+            gameBalance    = Decimal(UserPrefs.trialBalance)
+            pendingWon     = won
+            pendingDisplay = String(format: "%.1f XRP", amount)
+            wheelNum = result
+            spinID  += 1
             isBetting = false
-            coordinator.push(.flasher(winNumber: result, isWin: won, amount: display))
+            withAnimation(.easeIn(duration: 0.25)) { showWheel = true }
             return
         }
 
+        // LIVE mode: submit transaction, show idle wheel, wait for WebSocket result
         guard let wallet = coordinator.wallet else {
             errorMsg = "Wallet not loaded."
             isBetting = false
@@ -302,13 +380,58 @@ struct NumberGameView: View {
             let blob = try XrplTxSigner.sign(params)
             _ = try await XrplClient.submit(txBlob: blob)
 
-            let display = String(format: "%.1f XRP", roundedAmount)
-            coordinator.push(.flasher(winNumber: nil, isWin: false, amount: display))
+            wheelNum = nil
+            spinID  += 1
+            withAnimation(.easeIn(duration: 0.25)) { showWheel = true }
+
+            liveWaitTask = Task { @MainActor in
+                do {
+                    let event = try await XrplWebSocket.shared.waitForPayment(
+                        timeout: TimeInterval(UserPrefs.betTimeout)
+                    )
+                    if let r = parseLiveResult(event) {
+                        pendingWon     = r.isWin
+                        pendingDisplay = r.message
+                        wheelNum       = r.number
+                    } else {
+                        withAnimation { showWheel = false }
+                        errorMsg = "Could not parse server response"
+                    }
+                } catch {
+                    if !(error is CancellationError) {
+                        withAnimation { showWheel = false }
+                        errorMsg = "Connection lost"
+                    }
+                }
+            }
         } catch {
             errorMsg = error.localizedDescription
         }
 
         isBetting = false
+    }
+
+    // MARK: - LIVE result parsing
+
+    private func parseLiveResult(_ event: [String: Any]) -> (number: Int, isWin: Bool, message: String)? {
+        guard let tx    = event["transaction"] as? [String: Any],
+              let memos = tx["Memos"] as? [[String: Any]],
+              let memo  = memos.first?["Memo"] as? [String: Any],
+              let hex   = memo["MemoData"] as? String,
+              let bytes = Data(hexString: hex),
+              let text  = String(data: bytes, encoding: .utf8)?.uppercased()
+        else { return nil }
+
+        let meta   = event["meta"] as? [String: Any]
+        let drops  = (meta?["delivered_amount"] as? String).flatMap(UInt64.init) ?? 0
+        let xrpStr = String(format: "+%.6f XRP", Double(drops) / 1_000_000)
+
+        let parts  = text.components(separatedBy: ":")
+        let cmd    = parts[0]
+        let number = parts.count > 1 ? (Int(parts[1]) ?? 0) : 0
+        let won    = cmd == "WIN" || cmd == "JKPT" || cmd == "LOTO"
+
+        return (number: number, isWin: won, message: won ? xrpStr : "")
     }
 }
 

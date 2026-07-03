@@ -25,9 +25,12 @@ struct RouletteGameView: View {
     @FocusState private var chipFocused: Bool
 
     // Wheel overlay
-    @State private var showWheel    = false
-    @State private var wheelNum     = 0
-    @State private var spinID       = 0
+    @State private var showWheel:      Bool   = false
+    @State private var wheelNum:       Int?   = nil
+    @State private var spinID:         Int    = 0
+    @State private var pendingWon:     Bool   = false
+    @State private var pendingDisplay: String = ""
+    @State private var liveWaitTask:   Task<Void, Never>? = nil
     @State private var gameBalance: Decimal? = nil
 
     private var chipAmount: Double { parseBetAmount(chipStr) }
@@ -208,6 +211,22 @@ struct RouletteGameView: View {
 
     // MARK: - Cell builders
 
+    /// Gold chip badge shown in top-right corner of an active cell
+    @ViewBuilder
+    private func chipBadge(_ amount: Double) -> some View {
+        let text = amount == floor(amount) ? String(Int(amount)) : String(format: "%.1f", amount)
+        ZStack {
+            Circle().fill(Color.xuraGold)
+            Text(text)
+                .font(.system(size: 6.5, weight: .black, design: .rounded))
+                .foregroundColor(.black)
+                .minimumScaleFactor(0.5)
+                .lineLimit(1)
+                .padding(2)
+        }
+        .frame(width: 18, height: 18)
+    }
+
     /// Standard number / zero cell (fills available width)
     @ViewBuilder
     private func betCell(code: String, label: String, fill: Color) -> some View {
@@ -215,25 +234,20 @@ struct RouletteGameView: View {
         Button { toggle(code) } label: {
             ZStack {
                 fill
-                if active { Color.xuraGold.opacity(0.26) }
-                VStack(spacing: 1) {
-                    Text(label)
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(.xuraGold)
-                    if active, let v = bets[code] {
-                        Text(String(format: "%.1f", v))
-                            .font(.system(size: 8, weight: .bold))
-                            .foregroundColor(.white)
-                    }
-                }
+                Text(label)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(.xuraGold)
             }
             .clipShape(RoundedRectangle(cornerRadius: 3))
             .overlay(
                 RoundedRectangle(cornerRadius: 3)
                     .strokeBorder(active ? Color.xuraGold : Color.white.opacity(0.10),
-                                  lineWidth: active ? 1.5 : 0.5)
+                                  lineWidth: active ? 2.0 : 0.5)
             )
-            .shadow(color: active ? Color.xuraGold.opacity(0.4) : .clear, radius: 4)
+            .shadow(color: active ? Color.xuraGold.opacity(0.45) : .clear, radius: 5)
+            .overlay(alignment: .topTrailing) {
+                if active, let v = bets[code] { chipBadge(v).padding(.top, 3).padding(.trailing, 3) }
+            }
         }
         .buttonStyle(.plain)
         .animation(.easeInOut(duration: 0.12), value: active)
@@ -246,61 +260,53 @@ struct RouletteGameView: View {
         Button { toggle(code) } label: {
             ZStack {
                 fill
-                if active { Color.xuraGold.opacity(0.26) }
-                VStack(spacing: 2) {
-                    Text(label)
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundColor(.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .frame(width: groupH - 8)
-                        .rotationEffect(.degrees(-90))
-                        .frame(width: sideW - 4)
-                    if active, let v = bets[code] {
-                        Text(String(format: "%.1f", v))
-                            .font(.system(size: 7, weight: .bold))
-                            .foregroundColor(.xuraGold)
-                    }
-                }
+                Text(label)
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .frame(width: groupH - 8)
+                    .rotationEffect(.degrees(-90))
+                    .frame(width: sideW - 4)
             }
             .frame(width: sideW, height: groupH)
             .clipShape(RoundedRectangle(cornerRadius: 3))
             .overlay(
                 RoundedRectangle(cornerRadius: 3)
                     .strokeBorder(active ? Color.xuraGold : Color.white.opacity(0.14),
-                                  lineWidth: active ? 1.2 : 0.4)
+                                  lineWidth: active ? 2.0 : 0.4)
             )
+            .shadow(color: active ? Color.xuraGold.opacity(0.45) : .clear, radius: 5)
+            .overlay(alignment: .topTrailing) {
+                if active, let v = bets[code] { chipBadge(v).padding(.top, 3).padding(.trailing, 3) }
+            }
         }
         .buttonStyle(.plain)
         .animation(.easeInOut(duration: 0.12), value: active)
     }
 
-    /// Outside bet cell (fills horizontal space, fixed height 28)
+    /// Outside bet cell (fills horizontal space, fixed height 38)
     @ViewBuilder
     private func outCell(code: String, label: String, fill: Color, fontSize: CGFloat = 8) -> some View {
         let active = bets[code] != nil
         Button { toggle(code) } label: {
             ZStack {
                 fill
-                if active { Color.xuraGold.opacity(0.26) }
-                VStack(spacing: 0) {
-                    Text(label)
-                        .font(.system(size: fontSize, weight: .bold))
-                        .foregroundColor(.white)
-                    if active, let v = bets[code] {
-                        Text(String(format: "%.1f", v))
-                            .font(.system(size: 7, weight: .bold))
-                            .foregroundColor(.white)
-                    }
-                }
+                Text(label)
+                    .font(.system(size: fontSize, weight: .bold))
+                    .foregroundColor(.white)
             }
-            .frame(maxWidth: .infinity).frame(height: 28)
+            .frame(maxWidth: .infinity).frame(height: 38)
             .clipShape(RoundedRectangle(cornerRadius: 3))
             .overlay(
                 RoundedRectangle(cornerRadius: 3)
                     .strokeBorder(active ? Color.xuraGold : Color.white.opacity(0.14),
-                                  lineWidth: active ? 1.2 : 0.4)
+                                  lineWidth: active ? 2.0 : 0.4)
             )
+            .shadow(color: active ? Color.xuraGold.opacity(0.45) : .clear, radius: 5)
+            .overlay(alignment: .topTrailing) {
+                if active, let v = bets[code] { chipBadge(v).padding(.top, 3).padding(.trailing, 3) }
+            }
         }
         .buttonStyle(.plain)
         .animation(.easeInOut(duration: 0.12), value: active)
@@ -458,6 +464,10 @@ struct RouletteGameView: View {
 
     // MARK: - Wheel overlay
 
+    private var canSkip: Bool {
+        UserPrefs.isLiveMode ? wheelNum == nil : true
+    }
+
     private var wheelOverlay: some View {
         ZStack {
             Color.xuraBlack.ignoresSafeArea()
@@ -465,16 +475,13 @@ struct RouletteGameView: View {
             VStack(spacing: 0) {
                 Spacer()
 
-                RouletteWheelSpinner(targetNumber: wheelNum) { result in
-                    let payout  = trialPayout(result: result)
-                    let newBal  = UserPrefs.trialBalance - totalBet + payout
-                    UserPrefs.trialBalance = newBal
-                    gameBalance = Decimal(newBal)
-                    let won     = payout > 0
-                    let display = String(format: "%.1f XRP", totalBet)
-                    bets.removeAll()
+                RouletteWheelSpinner(targetNumber: wheelNum) { _ in
                     withAnimation(.easeOut(duration: 0.3)) { showWheel = false }
-                    coordinator.push(.flasher(winNumber: result, isWin: won, amount: display))
+                    if pendingWon {
+                        coordinator.push(.win(message: pendingDisplay))
+                    } else {
+                        coordinator.push(.lost(message: ""))
+                    }
                 }
                 .id(spinID)
                 .aspectRatio(1, contentMode: .fit)
@@ -482,10 +489,38 @@ struct RouletteGameView: View {
 
                 Spacer()
 
-                Text("Result is being calculated...")
+                Text(UserPrefs.isLiveMode && wheelNum == nil
+                     ? "Waiting for server result..."
+                     : "Result is being calculated...")
                     .font(.xuraMicro)
                     .foregroundColor(.xuraTextTertiary)
-                    .padding(.bottom, 40)
+                    .padding(.bottom, 16)
+
+                if canSkip {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.25)) { showWheel = false }
+                        if UserPrefs.isLiveMode {
+                            liveWaitTask?.cancel()
+                            coordinator.startLiveBackgroundWait()
+                        } else {
+                            let won = pendingWon; let display = pendingDisplay
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .seconds(2))
+                                coordinator.pendingGameResult = PendingGameResult(isWin: won, message: display)
+                            }
+                        }
+                    } label: {
+                        Text("SKIP")
+                            .font(.montserrat(13, weight: .semibold))
+                            .foregroundColor(.xuraTextTertiary)
+                            .padding(.horizontal, 32)
+                            .padding(.vertical, 12)
+                            .background(Color.xuraGlassFill)
+                            .clipShape(Capsule())
+                            .overlay(Capsule().strokeBorder(Color.xuraGlassBorder, lineWidth: 0.5))
+                    }
+                    .padding(.bottom, 48)
+                }
             }
         }
     }
@@ -551,16 +586,25 @@ struct RouletteGameView: View {
         errorMsg    = ""
         chipFocused = false
 
-        // TRIAL mode: generate result locally and show wheel
+        // TRIAL mode: compute result upfront, update balance, show wheel
         if !UserPrefs.isLiveMode {
-            wheelNum = rouletteWheelOrder.randomElement() ?? 0
+            let result  = rouletteWheelOrder.randomElement() ?? 0
+            let payout  = trialPayout(result: result)
+            let betAmt  = totalBet
+            let newBal  = UserPrefs.trialBalance - betAmt + payout
+            UserPrefs.trialBalance = newBal
+            gameBalance = Decimal(newBal)
+            pendingWon     = payout > 0
+            pendingDisplay = String(format: "%.1f XRP", betAmt)
+            wheelNum = result
             spinID  += 1
+            bets.removeAll()
             withAnimation(.easeIn(duration: 0.25)) { showWheel = true }
             isBetting = false
             return
         }
 
-        // LIVE mode: submit transaction to blockchain
+        // LIVE mode: submit transaction, show idle wheel, wait for WebSocket result
         guard let wallet = coordinator.wallet,
               let address = UserPrefs.walletAddress else {
             errorMsg  = "Wallet not loaded."
@@ -573,6 +617,7 @@ struct RouletteGameView: View {
                          .sorted().joined(separator: ",")
         let memo    = "BET:R:\(betsStr):\(ref)"
         let drops   = UInt64(((totalBet * 10).rounded()) * 100_000)
+        let betSnap = totalBet   // capture before bets.removeAll()
 
         do {
             try await XrplWebSocket.shared.connect(subscribeAccount: address)
@@ -596,13 +641,72 @@ struct RouletteGameView: View {
             let blob = try XrplTxSigner.sign(params)
             _ = try await XrplClient.submit(txBlob: blob)
 
-            coordinator.push(.flasher(winNumber: nil, isWin: false,
-                                      amount: String(format: "%.1f XRP", totalBet)))
+            // Transaction sent — show idle wheel
+            wheelNum = nil
+            spinID  += 1
+            bets.removeAll()
+            withAnimation(.easeIn(duration: 0.25)) { showWheel = true }
+
+            liveWaitTask = Task { @MainActor in
+                do {
+                    let event = try await XrplWebSocket.shared.waitForPayment(
+                        timeout: TimeInterval(UserPrefs.betTimeout)
+                    )
+                    if let r = parseLiveResult(event, betAmount: betSnap) {
+                        pendingWon     = r.isWin
+                        pendingDisplay = r.message
+                        wheelNum       = r.number
+                    } else {
+                        withAnimation { showWheel = false }
+                        errorMsg = "Could not parse server response"
+                    }
+                } catch {
+                    if !(error is CancellationError) {
+                        withAnimation { showWheel = false }
+                        errorMsg = "Connection lost"
+                    }
+                }
+            }
         } catch {
             errorMsg = error.localizedDescription
         }
 
         isBetting = false
+    }
+
+    // MARK: - LIVE result parsing (roulette format: RLT:number:WIN/LOSS)
+
+    private func parseLiveResult(_ event: [String: Any], betAmount: Double) -> (number: Int, isWin: Bool, message: String)? {
+        guard let tx    = event["transaction"] as? [String: Any],
+              let memos = tx["Memos"] as? [[String: Any]],
+              let memo  = memos.first?["Memo"] as? [String: Any],
+              let hex   = memo["MemoData"] as? String,
+              let bytes = Data(hexString: hex),
+              let text  = String(data: bytes, encoding: .utf8)?.uppercased()
+        else { return nil }
+
+        let meta   = event["meta"] as? [String: Any]
+        let drops  = (meta?["delivered_amount"] as? String).flatMap(UInt64.init) ?? 0
+        let xrpStr = String(format: "+%.6f XRP", Double(drops) / 1_000_000)
+
+        let parts  = text.components(separatedBy: ":")
+        var number = 0
+        var won    = false
+
+        if text.hasPrefix("RLT:"), parts.count >= 3 {
+            if parts[1] == "LOTTO" {
+                won = true; number = 0
+            } else {
+                number = Int(parts[1]) ?? 0
+                won    = parts[2] == "WIN"
+            }
+        } else {
+            let cmd = parts[0]
+            number  = parts.count > 1 ? (Int(parts[1]) ?? 0) : 0
+            won     = cmd == "WIN" || cmd == "JKPT" || cmd == "LOTO"
+        }
+
+        return (number: number, isWin: won, message: won ? xrpStr : "")
     }
 }
 
