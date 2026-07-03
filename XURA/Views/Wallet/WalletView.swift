@@ -35,7 +35,7 @@ struct WalletView: View {
                         XuraCardButton(
                             title: "SEND",
                             subtitle: "Send XRP payment",
-                            systemIcon: "paperplane.fill",
+                            systemIcon: "arrow.up.right.circle.fill",
                             color: .xuraPink
                         ) { coordinator.push(.sendPayment) }
                         .offset(y: btnOffset[0])
@@ -44,7 +44,7 @@ struct WalletView: View {
                         XuraCardButton(
                             title: "REQUEST",
                             subtitle: "Show your QR code",
-                            systemIcon: "qrcode",
+                            systemIcon: "qrcode.viewfinder",
                             color: .xuraCyan
                         ) { coordinator.push(.receivePayment) }
                         .offset(y: btnOffset[1])
@@ -53,7 +53,7 @@ struct WalletView: View {
                         XuraCardButton(
                             title: "HISTORY",
                             subtitle: "Transaction history",
-                            systemIcon: "clock.fill",
+                            systemIcon: "clock.arrow.circlepath",
                             color: .xuraGold
                         ) { coordinator.push(.transactionHistory) }
                         .offset(y: btnOffset[2])
