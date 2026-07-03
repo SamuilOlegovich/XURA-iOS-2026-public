@@ -3,22 +3,23 @@ import SwiftUI
 struct MainTabView: View {
     @Environment(AppCoordinator.self) private var coordinator
     var body: some View {
-        TabView(selection: Bindable(coordinator).selectedTab) {
+        @Bindable var coordinator = coordinator
+        TabView(selection: $coordinator.selectedTab) {
             WalletView()
                 .tabItem {
-                    Label("Wallet", systemImage: selectedTab == 0 ? "wallet.bifold.fill" : "wallet.bifold")
+                    Label("Wallet", systemImage: coordinator.selectedTab == 0 ? "wallet.bifold.fill" : "wallet.bifold")
                 }
                 .tag(0)
 
             SelectGameView()
                 .tabItem {
-                    Label("Games", systemImage: selectedTab == 1 ? "gamecontroller.fill" : "gamecontroller")
+                    Label("Games", systemImage: coordinator.selectedTab == 1 ? "gamecontroller.fill" : "gamecontroller")
                 }
                 .tag(1)
 
             SettingsView()
                 .tabItem {
-                    Label("Settings", systemImage: selectedTab == 2 ? "gearshape.fill" : "gearshape")
+                    Label("Settings", systemImage: coordinator.selectedTab == 2 ? "gearshape.fill" : "gearshape")
                 }
                 .tag(2)
         }
