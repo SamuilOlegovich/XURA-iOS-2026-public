@@ -38,10 +38,14 @@ struct XuraLogo: View {
     // Async delay guarantees the reset state is committed before animation starts.
     // Without it SwiftUI batches reset + animate in one frame and skips on repeat.
     private func scheduleAnimation() {
+        guard UserPrefs.animationsEnabled else {
+            scale   = 1.0
+            opacity = 1.0
+            return
+        }
         reset()
         DispatchQueue.main.asyncAfter(deadline: .now() + animationDelay) {
             withAnimation(.easeIn(duration: 0.06)) { opacity = 1.0 }
-            // dampingFraction 0.52 → natural overshoot ~×1.15 then settle at 1.0
             withAnimation(.spring(response: 0.52, dampingFraction: 0.52)) {
                 scale = 1.0
             }

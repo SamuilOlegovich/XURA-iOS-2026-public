@@ -5,7 +5,7 @@ extension Font {
         .custom("Montserrat-Regular", size: size).weight(weight)
     }
 
-    static let xuraBalance     = montserrat(40, weight: .bold)
+    static let xuraBalance     = montserrat(40, weight: .semibold)
     static let xuraHeroTitle   = montserrat(36, weight: .bold)
     static let xuraWinTitle    = montserrat(44, weight: .bold)
     static let xuraScreenTitle = montserrat(28, weight: .bold)

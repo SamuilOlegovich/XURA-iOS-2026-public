@@ -6,8 +6,10 @@ struct WalletView: View {
     @State private var isLoading = false
     @State private var isMainnet = UserPrefs.isMainnet
 
-    @State private var btnOffset:  [CGFloat] = [120, 120, 120]
-    @State private var btnOpacity: [Double]  = [0, 0, 0]
+    @State private var btnOffset:    [CGFloat] = [120, 120, 120]
+    @State private var btnOpacity:   [Double]  = [0, 0, 0]
+    @State private var balanceOpacity: Double  = 0
+    @State private var balanceOffset:  CGFloat = 12
 
     var body: some View {
         GeometryReader { geo in
@@ -15,13 +17,15 @@ struct WalletView: View {
                 VStack(spacing: 0) {
                     // Logo (tap → games)
                     Button { coordinator.push(.selectGame) } label: {
-                        XuraLogo(animationDelay: 0.42)
+                        XuraLogo(animationDelay: 0.80)
                     }
                     .buttonStyle(.plain)
                     .padding(.top, 24)
                     .padding(.bottom, 20)
 
                     balanceSection
+                        .opacity(balanceOpacity)
+                        .offset(y: balanceOffset)
                         .padding(.bottom, 16)
 
                     Spacer(minLength: 0)
@@ -66,11 +70,17 @@ struct WalletView: View {
     }
 
     private func playEntryAnimation() {
-        // Reset to hidden first (no animation)
-        btnOffset  = [120, 120, 120]
-        btnOpacity = [0, 0, 0]
-
-        // Bottom → top: HISTORY[2] first, REQUEST[1], SEND[0] last
+        guard UserPrefs.animationsEnabled else {
+            btnOffset      = [0, 0, 0]
+            btnOpacity     = [1, 1, 1]
+            balanceOpacity = 1
+            balanceOffset  = 0
+            return
+        }
+        btnOffset      = [120, 120, 120]
+        btnOpacity     = [0, 0, 0]
+        balanceOpacity = 0
+        balanceOffset  = 12
         let delays: [Double] = [0.24, 0.12, 0.00]
         for i in 0..<3 {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05 + delays[i]) {
@@ -78,6 +88,12 @@ struct WalletView: View {
                     btnOffset[i]  = 0
                     btnOpacity[i] = 1
                 }
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.65) {
+            withAnimation(.easeInOut(duration: 0.75)) {
+                balanceOpacity = 1
+                balanceOffset  = 0
             }
         }
     }
@@ -109,14 +125,13 @@ struct WalletView: View {
                 Text(formattedBalance)
                     .font(.xuraBalance)
                     .foregroundColor(.xuraTextPrimary)
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
             }
         }
     }
 
-    private var formattedBalance: String {
-        guard let b = balance else { return "— XRP" }
-        return String(format: "%.2f XRP", (b as NSDecimalNumber).doubleValue)
-    }
+    private var formattedBalance: String { formatXRPBalance(balance) }
 
     private func refreshBalance() async {
         guard let address = UserPrefs.walletAddress else { return }

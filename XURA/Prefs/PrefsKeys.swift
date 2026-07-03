@@ -16,5 +16,8 @@ enum PrefsKeys {
     static let betTimeout       = "xura_bet_timeout"
     static let isMainnet        = "xura_is_mainnet"
     static let walletAddress    = "xura_wallet_address"
-    static let referredBy       = "xura_referred_by"
+    static let referredBy          = "xura_referred_by"
+    static let animationsEnabled   = "xura_animations_enabled"
+    static let trialBalance        = "xura_trial_balance"
+    static let trialStartAmount    = "xura_trial_start_amount"
 }

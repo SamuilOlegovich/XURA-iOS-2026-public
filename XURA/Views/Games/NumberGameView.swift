@@ -16,9 +16,10 @@ struct NumberGameView: View {
     @Environment(AppCoordinator.self) private var coordinator
 
     @State private var selectedNumber: Int? = nil
-    @State private var amountStr = ""
-    @State private var errorMsg  = ""
-    @State private var isBetting = false
+    @State private var amountStr    = ""
+    @State private var errorMsg     = ""
+    @State private var isBetting    = false
+    @State private var gameBalance: Decimal? = nil
     @FocusState private var amountFocused: Bool
 
     var body: some View {
@@ -26,11 +27,15 @@ struct NumberGameView: View {
             Color.xuraBlack.ignoresSafeArea()
 
             VStack(spacing: 0) {
+                GameBalanceBadge(balance: gameBalance, accent: .xuraCyan)
+                    .padding(.top, 8)
+                    .padding(.bottom, 4)
+
                 // Multiplier + selection hint
                 HStack(spacing: 12) {
                     Text("WIN  ×36")
                         .font(.montserrat(18, weight: .bold))
-                        .foregroundColor(.xuraGold)
+                        .foregroundColor(.xuraCyan)
                     Spacer()
                     selectedLabel
                 }
@@ -75,11 +80,24 @@ struct NumberGameView: View {
             }
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button { coordinator.push(.rulesNumber) } label: {
-                    Image(systemName: "questionmark.circle").foregroundColor(.xuraGold)
+                    Image(systemName: "questionmark.circle").foregroundColor(.xuraCyan)
                 }
             }
         }
         .onTapGesture { amountFocused = false }
+        .onAppear { Task { await loadBalance() } }
+    }
+
+    private func loadBalance() async {
+        if !UserPrefs.isLiveMode {
+            gameBalance = Decimal(UserPrefs.trialBalance)
+            return
+        }
+        guard let address = UserPrefs.walletAddress else { return }
+        do {
+            gameBalance = try await XrplClient.fetchBalance(address: address)
+        } catch XrplError.accountNotFound { gameBalance = 0
+        } catch {}
     }
 
     // MARK: - Grid
@@ -223,18 +241,40 @@ struct NumberGameView: View {
         return UInt64(r * 1_000_000)
     }
 
-    private var canBet: Bool { selectedNumber != nil && validDrops != nil && coordinator.wallet != nil }
+    private var canBet: Bool {
+        guard selectedNumber != nil, validDrops != nil else { return false }
+        return UserPrefs.isLiveMode ? coordinator.wallet != nil : true
+    }
 
     // MARK: - Bet
 
     private func performBet() async {
-        guard let wallet = coordinator.wallet,
-              let drops  = validDrops,
+        guard let drops  = validDrops,
               let number = selectedNumber else { return }
 
         isBetting     = true
         errorMsg      = ""
         amountFocused = false
+
+        // TRIAL mode: local result, no transaction
+        if !UserPrefs.isLiveMode {
+            let result = Int.random(in: 0...36)
+            let won    = result == number
+            let amount = roundedAmount
+            UserPrefs.trialBalance -= amount
+            if won { UserPrefs.trialBalance += amount * 36 }
+            gameBalance = Decimal(UserPrefs.trialBalance)
+            let display = String(format: "%.1f XRP", amount)
+            isBetting = false
+            coordinator.push(.flasher(winNumber: result, isWin: won, amount: display))
+            return
+        }
+
+        guard let wallet = coordinator.wallet else {
+            errorMsg = "Wallet not loaded."
+            isBetting = false
+            return
+        }
 
         let ref  = UserPrefs.referralCode
         let memo = "BET:N:\(number):\(ref)"

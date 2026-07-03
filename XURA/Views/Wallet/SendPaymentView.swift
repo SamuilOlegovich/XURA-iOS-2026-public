@@ -173,18 +173,17 @@ struct SendPaymentView: View {
                     .frame(height: 36)
             } else {
                 Text(formattedBalance)
-                    .font(.montserrat(32, weight: .bold))
+                    .font(.xuraBalance)
                     .foregroundColor(.xuraTextPrimary)
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
             }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 16)
     }
 
-    private var formattedBalance: String {
-        guard let b = balance else { return "— XRP" }
-        return String(format: "%.2f XRP", (b as NSDecimalNumber).doubleValue)
-    }
+    private var formattedBalance: String { formatXRPBalance(balance) }
 
     private func fetchBalance() async {
         guard let address = UserPrefs.walletAddress else { return }

@@ -3,11 +3,13 @@ import SwiftUI
 struct SelectGameView: View {
     @Environment(AppCoordinator.self) private var coordinator
 
-    @State private var btnOffset:  [CGFloat] = [120, 120, 120, 120]
-    @State private var btnOpacity: [Double]  = [0, 0, 0, 0]
-    @State private var btnNudge:   [CGFloat] = [0, 0, 0, 0]   // periodic wave: Y jump (negative = up)
-    @State private var logoNudgeY: CGFloat   = 0            // logo Y nudge from wave
-    @State private var waveLoop:   Task<Void, Never>? = nil
+    @State private var btnOffset:   [CGFloat] = [120, 120, 120, 120]
+    @State private var btnOpacity:  [Double]  = [0, 0, 0, 0]
+    @State private var btnNudge:    [CGFloat] = [0, 0, 0, 0]
+    @State private var logoNudgeY:  CGFloat   = 0
+    @State private var titleOpacity: Double   = 0
+    @State private var titleOffset:  CGFloat  = 12
+    @State private var waveLoop:    Task<Void, Never>? = nil
 
     var body: some View {
         ZStack {
@@ -15,18 +17,21 @@ struct SelectGameView: View {
 
             VStack(spacing: 0) {
                 // Logo receives the nudge from the periodic wave
-                XuraLogo(animationDelay: 0.48)
+                XuraLogo(animationDelay: 0.95)
                     .offset(y: logoNudgeY)
                     .padding(.top, 24)
                     .padding(.bottom, 12)
 
-                Text("SELECT GAME")
-                    .font(.xuraScreenTitle)
-                    .foregroundColor(.xuraTextPrimary)
-                    .padding(.bottom, 8)
+                VStack(spacing: 8) {
+                    Text("SELECT GAME")
+                        .font(.xuraScreenTitle)
+                        .foregroundColor(.xuraTextPrimary)
 
-                modeBadge
-                    .padding(.bottom, 32)
+                    modeBadge
+                }
+                .opacity(titleOpacity)
+                .offset(y: titleOffset)
+                .padding(.bottom, 32)
 
                 Spacer()
 
@@ -129,8 +134,16 @@ struct SelectGameView: View {
     // MARK: - Entry animation
 
     private func playEntryAnimation() {
+        guard UserPrefs.animationsEnabled else {
+            btnOffset    = [0, 0, 0, 0]
+            btnOpacity   = [1, 1, 1, 1]
+            btnNudge     = [0, 0, 0, 0]
+            titleOpacity = 1
+            titleOffset  = 0
+            return
+        }
         resetAll()
-        // Wave bottom → top: SLOT[3] first, COLOR[2], NUMBER[1], ROULETTE[0] last
+        // Buttons: bottom → top
         let delays: [Double] = [0.42, 0.28, 0.14, 0.00]
         for i in 0..<4 {
             DispatchQueue.main.asyncAfter(deadline: .now() + delays[i]) {
@@ -140,15 +153,21 @@ struct SelectGameView: View {
                 }
             }
         }
-        // Logo pops in at 0.48s via XuraLogo(animationDelay: 0.48)
+        // Title + badge: after ALL button springs settle (~1.65s) — gentle fade-drift up
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.65) {
+            withAnimation(.easeInOut(duration: 0.75)) {
+                titleOpacity = 1
+                titleOffset  = 0
+            }
+        }
     }
 
     // MARK: - Periodic wave loop
 
     private func startWaveLoop() {
+        guard UserPrefs.animationsEnabled else { return }
         waveLoop?.cancel()
         waveLoop = Task { @MainActor in
-            // Wait for entry animation to fully settle
             try? await Task.sleep(nanoseconds: 2_400_000_000)
             while !Task.isCancelled {
                 await triggerWave()
@@ -203,10 +222,12 @@ struct SelectGameView: View {
     // MARK: - Reset
 
     private func resetAll() {
-        btnOffset  = [120, 120, 120, 120]
-        btnOpacity = [0, 0, 0, 0]
-        btnNudge   = [0, 0, 0, 0]
-        logoNudgeY = 0
+        btnOffset    = [120, 120, 120, 120]
+        btnOpacity   = [0, 0, 0, 0]
+        btnNudge     = [0, 0, 0, 0]
+        logoNudgeY   = 0
+        titleOpacity = 0
+        titleOffset  = 12
     }
 }
 

@@ -62,6 +62,34 @@ struct UserPrefs {
         set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.referredBy) }
     }
 
+    // Starting amount options (XRP): chosen in settings, default 10 000
+    static let trialAmountOptions: [Double] = [1_000, 5_000, 10_000, 50_000, 100_000]
+
+    static var trialStartAmount: Double {
+        get {
+            UserDefaults.standard.object(forKey: PrefsKeys.trialStartAmount) == nil
+                ? 10_000
+                : UserDefaults.standard.double(forKey: PrefsKeys.trialStartAmount)
+        }
+        set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.trialStartAmount) }
+    }
+
+    static var trialBalance: Double {
+        get {
+            UserDefaults.standard.object(forKey: PrefsKeys.trialBalance) == nil
+                ? 10_000
+                : UserDefaults.standard.double(forKey: PrefsKeys.trialBalance)
+        }
+        set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.trialBalance) }
+    }
+
+    static var animationsEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: PrefsKeys.animationsEnabled) == nil
+              ? true
+              : UserDefaults.standard.bool(forKey: PrefsKeys.animationsEnabled) }
+        set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.animationsEnabled) }
+    }
+
     // Referral code assigned by the server (RLT:REF:CODE:{code}).
     // Defaults to "0" (no referral) until the player registers as a referral.
     static var referralCode: String {

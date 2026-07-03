@@ -24,11 +24,18 @@ struct RouletteGameView: View {
     @State private var isBetting = false
     @FocusState private var chipFocused: Bool
 
+    // Wheel overlay
+    @State private var showWheel    = false
+    @State private var wheelNum     = 0
+    @State private var spinID       = 0
+    @State private var gameBalance: Decimal? = nil
+
     private var chipAmount: Double { parseBetAmount(chipStr) }
     private var totalBet: Double { bets.values.reduce(0, +) }
     private var chipValid: Bool { chipAmount >= 0.1 && chipAmount <= 100 }
     private var canSpin: Bool {
-        !bets.isEmpty && chipValid && totalBet >= 0.1 && totalBet <= 100 && coordinator.wallet != nil
+        guard !bets.isEmpty && chipValid && totalBet >= 0.1 && totalBet <= 100 else { return false }
+        return UserPrefs.isLiveMode ? coordinator.wallet != nil : true
     }
 
     var body: some View {
@@ -37,6 +44,9 @@ struct RouletteGameView: View {
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 0) {
+                    GameBalanceBadge(balance: gameBalance, accent: .xuraGold)
+                        .padding(.bottom, 4)
+
                     Text("Set chip · tap cells to place bets")
                         .font(.montserrat(10, weight: .semibold))
                         .foregroundColor(.xuraTextTertiary)
@@ -81,6 +91,13 @@ struct RouletteGameView: View {
                 }
             }
         }
+        .overlay {
+            if showWheel {
+                wheelOverlay
+                    .transition(.opacity)
+                    .zIndex(10)
+            }
+        }
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
@@ -101,6 +118,19 @@ struct RouletteGameView: View {
             }
         }
         .onTapGesture { chipFocused = false }
+        .onAppear { Task { await loadBalance() } }
+    }
+
+    private func loadBalance() async {
+        if !UserPrefs.isLiveMode {
+            gameBalance = Decimal(UserPrefs.trialBalance)
+            return
+        }
+        guard let address = UserPrefs.walletAddress else { return }
+        do {
+            gameBalance = try await XrplClient.fetchBalance(address: address)
+        } catch XrplError.accountNotFound { gameBalance = 0
+        } catch {}
     }
 
     // MARK: - Table layout
@@ -426,18 +456,117 @@ struct RouletteGameView: View {
         }
     }
 
+    // MARK: - Wheel overlay
+
+    private var wheelOverlay: some View {
+        ZStack {
+            Color.xuraBlack.ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                Spacer()
+
+                RouletteWheelSpinner(targetNumber: wheelNum) { result in
+                    let payout  = trialPayout(result: result)
+                    let newBal  = UserPrefs.trialBalance - totalBet + payout
+                    UserPrefs.trialBalance = newBal
+                    gameBalance = Decimal(newBal)
+                    let won     = payout > 0
+                    let display = String(format: "%.1f XRP", totalBet)
+                    bets.removeAll()
+                    withAnimation(.easeOut(duration: 0.3)) { showWheel = false }
+                    coordinator.push(.flasher(winNumber: result, isWin: won, amount: display))
+                }
+                .id(spinID)
+                .aspectRatio(1, contentMode: .fit)
+                .padding(.horizontal, 24)
+
+                Spacer()
+
+                Text("Result is being calculated...")
+                    .font(.xuraMicro)
+                    .foregroundColor(.xuraTextTertiary)
+                    .padding(.bottom, 40)
+            }
+        }
+    }
+
+    // MARK: - TRIAL payout (sum of winnings for each winning bet)
+
+    private func trialPayout(result: Int) -> Double {
+        let col1: Set<Int> = [1,4,7,10,13,16,19,22,25,28,31,34]
+        let col2: Set<Int> = [2,5,8,11,14,17,20,23,26,29,32,35]
+        let col3: Set<Int> = [3,6,9,12,15,18,21,24,27,30,33,36]
+        var total = 0.0
+        for (code, amount) in bets {
+            let mult: Double?
+            switch code {
+            case "n\(result)":                                             mult = 36
+            case "r" where rouletteRedNums.contains(result):              mult = 2
+            case "b" where !rouletteRedNums.contains(result) && result != 0: mult = 2
+            case "e" where result != 0 && result % 2 == 0:                mult = 2
+            case "o" where result % 2 != 0:                               mult = 2
+            case "l" where (1...18).contains(result):                     mult = 2
+            case "h" where (19...36).contains(result):                    mult = 2
+            case "d1" where (1...12).contains(result):                    mult = 3
+            case "d2" where (13...24).contains(result):                   mult = 3
+            case "d3" where (25...36).contains(result):                   mult = 3
+            case "c1" where col1.contains(result):                        mult = 3
+            case "c2" where col2.contains(result):                        mult = 3
+            case "c3" where col3.contains(result):                        mult = 3
+            default:                                                       mult = nil
+            }
+            if let m = mult { total += amount * m }
+        }
+        return total
+    }
+
+    // MARK: - TRIAL win check
+
+    private func trialIsWin(result: Int) -> Bool {
+        let col1: Set<Int> = [1,4,7,10,13,16,19,22,25,28,31,34]
+        let col2: Set<Int> = [2,5,8,11,14,17,20,23,26,29,32,35]
+        let col3: Set<Int> = [3,6,9,12,15,18,21,24,27,30,33,36]
+        for code in bets.keys {
+            if code == "n\(result)"                                             { return true }
+            if code == "r",  rouletteRedNums.contains(result)                  { return true }
+            if code == "b",  !rouletteRedNums.contains(result), result != 0    { return true }
+            if code == "e",  result != 0, result % 2 == 0                      { return true }
+            if code == "o",  result % 2 != 0                                   { return true }
+            if code == "l",  (1...18).contains(result)                         { return true }
+            if code == "h",  (19...36).contains(result)                        { return true }
+            if code == "d1", (1...12).contains(result)                         { return true }
+            if code == "d2", (13...24).contains(result)                        { return true }
+            if code == "d3", (25...36).contains(result)                        { return true }
+            if code == "c1", col1.contains(result)                             { return true }
+            if code == "c2", col2.contains(result)                             { return true }
+            if code == "c3", col3.contains(result)                             { return true }
+        }
+        return false
+    }
+
     // MARK: - Spin action
 
     private func performSpin() async {
-        guard let wallet = coordinator.wallet,
-              let address = UserPrefs.walletAddress else {
-            errorMsg = "Wallet not loaded."
-            return
-        }
-
         isBetting   = true
         errorMsg    = ""
         chipFocused = false
+
+        // TRIAL mode: generate result locally and show wheel
+        if !UserPrefs.isLiveMode {
+            wheelNum = rouletteWheelOrder.randomElement() ?? 0
+            spinID  += 1
+            withAnimation(.easeIn(duration: 0.25)) { showWheel = true }
+            isBetting = false
+            return
+        }
+
+        // LIVE mode: submit transaction to blockchain
+        guard let wallet = coordinator.wallet,
+              let address = UserPrefs.walletAddress else {
+            errorMsg  = "Wallet not loaded."
+            isBetting = false
+            return
+        }
 
         let ref     = UserPrefs.referralCode
         let betsStr = bets.map { "\($0.key)@\(String(format: "%.1f", $0.value))" }

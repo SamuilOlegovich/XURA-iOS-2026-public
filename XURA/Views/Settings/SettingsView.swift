@@ -6,6 +6,9 @@ struct SettingsView: View {
     @State private var isLiveMode      = UserPrefs.isLiveMode
     @State private var biometricOn     = UserPrefs.biometricEnabled
     @State private var soundOn         = UserPrefs.soundEnabled
+    @State private var animationsOn    = UserPrefs.animationsEnabled
+    @State private var trialBalance    = UserPrefs.trialBalance
+    @State private var trialStart      = UserPrefs.trialStartAmount
     @State private var lockTimeout     = UserPrefs.lockTimeout
     @State private var betTimeout      = UserPrefs.betTimeout
     @State private var betInputStyle   = UserPrefs.betInputStyle
@@ -30,6 +33,19 @@ struct SettingsView: View {
                            icon: "bolt.fill", color: isLiveMode ? .xuraSuccess : .xuraWarning,
                            value: $isLiveMode)
                         .onChange(of: isLiveMode) { _, v in UserPrefs.isLiveMode = v }
+
+                    if !isLiveMode {
+                        Divider().background(Color.xuraGlassBorder).padding(.horizontal, 24)
+
+                        trialBalanceRow
+
+                        Divider().background(Color.xuraGlassBorder).padding(.horizontal, 24)
+
+                        pickerRow(title: "TRIAL START AMOUNT", icon: "banknote", color: .xuraWarning,
+                                  options: UserPrefs.trialAmountOptions, value: $trialStart,
+                                  label: { formatXRPBalance(Decimal($0)) })
+                            .onChange(of: trialStart) { _, v in UserPrefs.trialStartAmount = v }
+                    }
 
                     Divider().background(Color.xuraGlassBorder).padding(.horizontal, 24)
                     sectionHeader("SECURITY")
@@ -60,6 +76,13 @@ struct SettingsView: View {
                            icon: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill",
                            color: .xuraGold, value: $soundOn)
                         .onChange(of: soundOn) { _, v in UserPrefs.soundEnabled = v }
+
+                    Divider().background(Color.xuraGlassBorder).padding(.horizontal, 24)
+
+                    toggle(title: "ANIMATIONS", subtitle: animationsOn ? "Buttons cascade in on enter" : "Buttons appear instantly",
+                           icon: animationsOn ? "sparkles" : "rectangle.3.offgrid",
+                           color: .xuraMagenta, value: $animationsOn)
+                        .onChange(of: animationsOn) { _, v in UserPrefs.animationsEnabled = v }
 
                     Divider().background(Color.xuraGlassBorder).padding(.horizontal, 24)
                     sectionHeader("LANGUAGE & REFERRAL")
@@ -105,6 +128,37 @@ struct SettingsView: View {
                 .padding(.top, 24)
             }
         }
+    }
+
+    @ViewBuilder
+    private var trialBalanceRow: some View {
+        HStack(spacing: 16) {
+            Image(systemName: "chart.bar.fill")
+                .frame(width: 24)
+                .foregroundColor(.xuraWarning)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("TRIAL BALANCE").font(.xuraCardTitle).foregroundColor(.xuraTextPrimary)
+                Text(formatXRPBalance(Decimal(trialBalance)) + " virtual XRP")
+                    .font(.xuraMicro).foregroundColor(.xuraTextTertiary)
+            }
+            Spacer()
+            Button {
+                UserPrefs.trialBalance = trialStart
+                trialBalance = trialStart
+            } label: {
+                Text("RESET")
+                    .font(.montserrat(11, weight: .bold))
+                    .foregroundColor(.xuraWarning)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.xuraWarning.opacity(0.15))
+                    .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 24)
+        .frame(height: 64)
+        .onAppear { trialBalance = UserPrefs.trialBalance }
     }
 
     @ViewBuilder
