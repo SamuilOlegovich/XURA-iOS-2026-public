@@ -14,6 +14,7 @@ final class AppCoordinator {
     var wallet:             XRPWallet?
     var scannedQR:          String? = nil
     var pendingGameResult:  PendingGameResult? = nil
+    var selectedTab:        Int = 0
 
     private var liveWaitTask: Task<Void, Never>? = nil
 

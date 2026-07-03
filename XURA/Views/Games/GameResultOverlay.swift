@@ -65,7 +65,7 @@ struct GameResultOverlay: View {
                 ) {
                     coordinator.pendingGameResult = nil
                     coordinator.popToRoot()
-                    coordinator.push(.selectGame)
+                    coordinator.selectedTab = 1
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 32)

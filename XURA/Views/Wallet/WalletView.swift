@@ -16,7 +16,7 @@ struct WalletView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     // Logo (tap → games)
-                    Button { coordinator.push(.selectGame) } label: {
+                    Button { coordinator.selectedTab = 1 } label: {
                         XuraLogo(animationDelay: 0.80)
                     }
                     .buttonStyle(.plain)

@@ -14,7 +14,9 @@ struct SettingsView: View {
     @State private var devTapCount     = 0
     @State private var lastTapTime     = Date.distantPast
     @State private var showDevSection  = false
-    @State private var isMainnet       = UserPrefs.isMainnet
+    @State private var isMainnet          = UserPrefs.isMainnet
+    @State private var confirmSendWallet  = UserPrefs.confirmSendWallet
+    @State private var confirmBetGame     = UserPrefs.confirmBetGame
 
     private let lockOptions = [30, 60, 120, 300, 900]
     private let betOptions  = [60, 120, 180, 300]
@@ -71,6 +73,20 @@ struct SettingsView: View {
                                   options: lockOptions, value: $lockTimeout,
                                   label: { timeLabel($0) })
                             .onChange(of: lockTimeout) { _, v in UserPrefs.lockTimeout = v }
+
+                        cardDivider
+                        toggleRow(title: "CONFIRM SEND",
+                                  subtitle: "Password before wallet transfers",
+                                  icon: "lock.shield.fill", color: .xuraCyan,
+                                  value: $confirmSendWallet)
+                            .onChange(of: confirmSendWallet) { _, v in UserPrefs.confirmSendWallet = v }
+
+                        cardDivider
+                        toggleRow(title: "CONFIRM BET",
+                                  subtitle: "Password before each bet in LIVE mode",
+                                  icon: "lock.fill", color: .xuraGold,
+                                  value: $confirmBetGame)
+                            .onChange(of: confirmBetGame) { _, v in UserPrefs.confirmBetGame = v }
                     }
 
                     // SOUND & ANIMATIONS

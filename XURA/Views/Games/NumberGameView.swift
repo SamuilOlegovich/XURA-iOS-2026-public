@@ -27,7 +27,8 @@ struct NumberGameView: View {
     @State private var spinID:        Int    = 0
     @State private var pendingWon:    Bool   = false
     @State private var pendingDisplay: String = ""
-    @State private var liveWaitTask:  Task<Void, Never>? = nil
+    @State private var liveWaitTask:       Task<Void, Never>? = nil
+    @State private var showPasswordConfirm = false
 
     var body: some View {
         ZStack {
@@ -278,7 +279,7 @@ struct NumberGameView: View {
     }
 
     private var betButton: some View {
-        Button { Task { await performBet() } } label: {
+        Button { tapBet() } label: {
             ZStack {
                 if isBetting { ProgressView().tint(.xuraBlack) }
                 else {
@@ -293,6 +294,27 @@ struct NumberGameView: View {
         }
         .disabled(!canBet || isBetting)
         .animation(.easeInOut(duration: 0.2), value: canBet)
+        .sheet(isPresented: $showPasswordConfirm) {
+            PasswordConfirmSheet(
+                title: "CONFIRM BET",
+                message: "Enter password to place bet"
+            ) {
+                showPasswordConfirm = false
+                Task { await performBet() }
+            } onCancel: {
+                showPasswordConfirm = false
+            }
+            .presentationDetents([.height(440)])
+            .presentationDragIndicator(.visible)
+        }
+    }
+
+    private func tapBet() {
+        if UserPrefs.isLiveMode && UserPrefs.confirmBetGame {
+            showPasswordConfirm = true
+        } else {
+            Task { await performBet() }
+        }
     }
 
     private var modeBadgeInline: some View {
@@ -354,8 +376,12 @@ struct NumberGameView: View {
             return
         }
 
+        let xrp    = roundedAmount
+        let xrpFmt = xrp.truncatingRemainder(dividingBy: 1) == 0
+                         ? "\(Int(xrp))"
+                         : String(format: "%.1f", xrp)
         let ref  = UserPrefs.referralCode
-        let memo = "BET:N:\(number):\(ref)"
+        let memo = "RLT:n\(number)@\(xrpFmt):\(ref)"
 
         do {
             guard let address = UserPrefs.walletAddress else { throw XrplError.accountNotFound }

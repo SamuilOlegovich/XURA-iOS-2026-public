@@ -15,7 +15,8 @@ struct ColorGameView: View {
     @State private var spinID        = 0
     @State private var pendingWon    = false
     @State private var pendingDisplay = ""
-    @State private var liveWaitTask: Task<Void, Never>? = nil
+    @State private var liveWaitTask:       Task<Void, Never>? = nil
+    @State private var showPasswordConfirm = false
 
     private enum BetColor: String {
         case red = "RED"
@@ -243,7 +244,7 @@ struct ColorGameView: View {
     }
 
     private var betButton: some View {
-        Button { Task { await performBet() } } label: {
+        Button { tapBet() } label: {
             ZStack {
                 if isBetting { ProgressView().tint(.xuraBlack) }
                 else {
@@ -258,6 +259,27 @@ struct ColorGameView: View {
         }
         .disabled(!canBet || isBetting)
         .animation(.easeInOut(duration: 0.2), value: canBet)
+        .sheet(isPresented: $showPasswordConfirm) {
+            PasswordConfirmSheet(
+                title: "CONFIRM BET",
+                message: "Enter password to place bet"
+            ) {
+                showPasswordConfirm = false
+                Task { await performBet() }
+            } onCancel: {
+                showPasswordConfirm = false
+            }
+            .presentationDetents([.height(440)])
+            .presentationDragIndicator(.visible)
+        }
+    }
+
+    private func tapBet() {
+        if UserPrefs.isLiveMode && UserPrefs.confirmBetGame {
+            showPasswordConfirm = true
+        } else {
+            Task { await performBet() }
+        }
     }
 
     private var modeBadgeInline: some View {

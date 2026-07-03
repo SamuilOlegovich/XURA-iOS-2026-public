@@ -104,4 +104,18 @@ struct UserPrefs {
         get { UserDefaults.standard.string(forKey: PrefsKeys.customGameServer) }
         set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.customGameServer) }
     }
+
+    static var confirmSendWallet: Bool {
+        get { UserDefaults.standard.object(forKey: PrefsKeys.confirmSendWallet) == nil
+              ? true
+              : UserDefaults.standard.bool(forKey: PrefsKeys.confirmSendWallet) }
+        set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.confirmSendWallet) }
+    }
+
+    static var confirmBetGame: Bool {
+        get { UserDefaults.standard.object(forKey: PrefsKeys.confirmBetGame) == nil
+              ? false
+              : UserDefaults.standard.bool(forKey: PrefsKeys.confirmBetGame) }
+        set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.confirmBetGame) }
+    }
 }

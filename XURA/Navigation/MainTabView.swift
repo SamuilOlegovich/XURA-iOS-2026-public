@@ -2,10 +2,8 @@ import SwiftUI
 
 struct MainTabView: View {
     @Environment(AppCoordinator.self) private var coordinator
-    @State private var selectedTab = 0
-
     var body: some View {
-        TabView(selection: $selectedTab) {
+        TabView(selection: Bindable(coordinator).selectedTab) {
             WalletView()
                 .tabItem {
                     Label("Wallet", systemImage: selectedTab == 0 ? "wallet.bifold.fill" : "wallet.bifold")

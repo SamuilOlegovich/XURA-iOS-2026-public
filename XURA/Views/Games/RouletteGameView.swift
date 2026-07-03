@@ -30,8 +30,9 @@ struct RouletteGameView: View {
     @State private var spinID:         Int    = 0
     @State private var pendingWon:     Bool   = false
     @State private var pendingDisplay: String = ""
-    @State private var liveWaitTask:   Task<Void, Never>? = nil
-    @State private var gameBalance: Decimal? = nil
+    @State private var liveWaitTask:       Task<Void, Never>? = nil
+    @State private var gameBalance:        Decimal? = nil
+    @State private var showPasswordConfirm = false
 
     private var chipAmount: Double { parseBetAmount(chipStr) }
     private var totalBet: Double { bets.values.reduce(0, +) }
@@ -413,7 +414,7 @@ struct RouletteGameView: View {
     // MARK: - Spin button
 
     private var spinButton: some View {
-        Button { Task { await performSpin() } } label: {
+        Button { tapSpin() } label: {
             ZStack {
                 if isBetting { ProgressView().tint(.xuraBlack) }
                 else {
@@ -435,6 +436,27 @@ struct RouletteGameView: View {
         }
         .disabled(!canSpin || isBetting)
         .animation(.easeInOut(duration: 0.2), value: canSpin)
+        .sheet(isPresented: $showPasswordConfirm) {
+            PasswordConfirmSheet(
+                title: "CONFIRM SPIN",
+                message: "Enter password to place bet"
+            ) {
+                showPasswordConfirm = false
+                Task { await performSpin() }
+            } onCancel: {
+                showPasswordConfirm = false
+            }
+            .presentationDetents([.height(440)])
+            .presentationDragIndicator(.visible)
+        }
+    }
+
+    private func tapSpin() {
+        if UserPrefs.isLiveMode && UserPrefs.confirmBetGame {
+            showPasswordConfirm = true
+        } else {
+            Task { await performSpin() }
+        }
     }
 
     // MARK: - Mode badge (compact, for toolbar)
@@ -613,9 +635,14 @@ struct RouletteGameView: View {
         }
 
         let ref     = UserPrefs.referralCode
-        let betsStr = bets.map { "\($0.key)@\(String(format: "%.1f", $0.value))" }
-                         .sorted().joined(separator: ",")
-        let memo    = "BET:R:\(betsStr):\(ref)"
+        let betsStr = bets.map { code, amount -> String in
+            let fmt = amount.truncatingRemainder(dividingBy: 1) == 0
+                ? "\(Int(amount))"
+                : String(format: "%.1f", amount)
+            return "\(code)@\(fmt)"
+        }
+        .sorted().joined(separator: ",")
+        let memo = "RLT:\(betsStr):\(ref)"
         let drops   = UInt64(((totalBet * 10).rounded()) * 100_000)
         let betSnap = totalBet   // capture before bets.removeAll()
 

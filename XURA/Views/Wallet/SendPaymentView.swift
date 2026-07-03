@@ -9,7 +9,8 @@ struct SendPaymentView: View {
     @State private var errorMsg    = ""
     @State private var successHash = ""
     @State private var isSending   = false
-    @State private var showConfirm = false
+    @State private var showConfirm          = false
+    @State private var showPasswordConfirm  = false
     @State private var balance: Decimal? = nil
     @State private var balanceLoading = false
     @FocusState private var focusedField: Field?
@@ -149,6 +150,19 @@ struct SendPaymentView: View {
         } message: {
             Text("Send \(amountStr) XRP to:\n\(toAddress)")
         }
+        .sheet(isPresented: $showPasswordConfirm) {
+            PasswordConfirmSheet(
+                title: "CONFIRM SEND",
+                message: "Send \(amountStr) XRP to\n\(toAddress.prefix(16))…"
+            ) {
+                showPasswordConfirm = false
+                Task { await performSend() }
+            } onCancel: {
+                showPasswordConfirm = false
+            }
+            .presentationDetents([.height(440)])
+            .presentationDragIndicator(.visible)
+        }
         .onTapGesture { focusedField = nil }
         .onAppear {
             if let scanned = coordinator.scannedQR {
@@ -233,7 +247,11 @@ struct SendPaymentView: View {
             errorMsg = "Wallet not loaded. Lock the app and unlock again."
             return
         }
-        showConfirm = true
+        if UserPrefs.confirmSendWallet {
+            showPasswordConfirm = true
+        } else {
+            showConfirm = true
+        }
     }
 
     private func performSend() async {

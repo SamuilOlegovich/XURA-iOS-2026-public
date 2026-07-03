@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		5641619C2FF51F1600FE0711 /* XURA.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = XURA.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5641619C2FF51F1600FE0711 /* e .app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "e .app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -40,7 +40,7 @@
 		5641619D2FF51F1600FE0711 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				5641619C2FF51F1600FE0711 /* XURA.app */,
+				5641619C2FF51F1600FE0711 /* e .app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -48,9 +48,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		5641619B2FF51F1600FE0711 /* XURA */ = {
+		5641619B2FF51F1600FE0711 /* e  */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 564161A72FF51F1800FE0711 /* Build configuration list for PBXNativeTarget "XURA" */;
+			buildConfigurationList = 564161A72FF51F1800FE0711 /* Build configuration list for PBXNativeTarget "e " */;
 			buildPhases = (
 				564161982FF51F1600FE0711 /* Sources */,
 				564161992FF51F1600FE0711 /* Frameworks */,
@@ -63,11 +63,11 @@
 			fileSystemSynchronizedGroups = (
 				5641619E2FF51F1600FE0711 /* XURA */,
 			);
-			name = XURA;
+			name = "e ";
 			packageProductDependencies = (
 			);
 			productName = XURA;
-			productReference = 5641619C2FF51F1600FE0711 /* XURA.app */;
+			productReference = 5641619C2FF51F1600FE0711 /* e .app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -99,7 +99,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				5641619B2FF51F1600FE0711 /* XURA */,
+				5641619B2FF51F1600FE0711 /* e  */,
 			);
 		};
 /* End PBXProject section */
@@ -324,7 +324,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		564161A72FF51F1800FE0711 /* Build configuration list for PBXNativeTarget "XURA" */ = {
+		564161A72FF51F1800FE0711 /* Build configuration list for PBXNativeTarget "e " */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				564161A82FF51F1800FE0711 /* Debug */,
