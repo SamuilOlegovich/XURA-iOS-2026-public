@@ -59,7 +59,7 @@ struct RootView: View {
     private func routeDestination(_ route: AppRoute) -> some View {
         switch route {
         case .setupReferral:
-            SetupReferralView()
+            SetupReferralView { coordinator.unlockToMain() }
         case .createWallet:
             CreateWalletView()
         case .verifyWallet:
@@ -98,6 +98,8 @@ struct RootView: View {
             SelectLanguageView()
         case .infoMain:
             InfoView()
+        case .devSettings:
+            DevSettingsView()
         case .referral:
             ReferralView()
         case .becomeReferral:

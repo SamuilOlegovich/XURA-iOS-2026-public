@@ -141,19 +141,26 @@ struct ScanQRView: View {
 
 // MARK: - UIViewRepresentable camera preview
 
+// Backing layer IS the preview layer — UIKit keeps its frame in sync automatically.
+private final class CameraHostView: UIView {
+    override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+    var captureLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+}
+
 private struct QRCameraPreview: UIViewRepresentable {
     let onScan: (String) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(onScan: onScan) }
 
-    func makeUIView(context: Context) -> UIView {
-        let view = UIView(frame: .zero)
+    func makeUIView(context: Context) -> CameraHostView {
+        let view = CameraHostView()
         view.backgroundColor = .black
+
+        let session = AVCaptureSession()
 
         guard let device = AVCaptureDevice.default(for: .video),
               let input  = try? AVCaptureDeviceInput(device: device) else { return view }
 
-        let session = AVCaptureSession()
         session.addInput(input)
 
         let output = AVCaptureMetadataOutput()
@@ -161,24 +168,19 @@ private struct QRCameraPreview: UIViewRepresentable {
         output.setMetadataObjectsDelegate(context.coordinator, queue: .main)
         output.metadataObjectTypes = [.qr]
 
-        let preview = AVCaptureVideoPreviewLayer(session: session)
-        preview.videoGravity = .resizeAspectFill
-        view.layer.addSublayer(preview)
-        context.coordinator.preview = preview
-        context.coordinator.session = session
+        view.captureLayer.videoGravity = .resizeAspectFill
+        view.captureLayer.session     = session
+        context.coordinator.session   = session
 
-        Task.detached { session.startRunning() }
+        DispatchQueue.global(qos: .userInitiated).async { session.startRunning() }
         return view
     }
 
-    func updateUIView(_ uiView: UIView, context: Context) {
-        context.coordinator.preview?.frame = uiView.bounds
-    }
+    func updateUIView(_ uiView: CameraHostView, context: Context) { }
 
     final class Coordinator: NSObject, AVCaptureMetadataOutputObjectsDelegate {
         let onScan: (String) -> Void
         var session: AVCaptureSession?
-        var preview: AVCaptureVideoPreviewLayer?
         private var fired = false
 
         init(onScan: @escaping (String) -> Void) { self.onScan = onScan }

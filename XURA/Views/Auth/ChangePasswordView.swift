@@ -3,12 +3,13 @@ import SwiftUI
 struct ChangePasswordView: View {
     @Environment(AppCoordinator.self) private var coordinator
 
-    @State private var current  = ""
-    @State private var newPass  = ""
-    @State private var confirm  = ""
-    @State private var errorMsg = ""
-    @State private var success  = false
-    @State private var isSaving = false
+    @State private var current   = ""
+    @State private var newPass   = ""
+    @State private var confirm   = ""
+    @State private var errorMsg  = ""
+    @State private var success   = false
+    @State private var isSaving  = false
+    @State private var isVisible = false
     @FocusState private var focused: Field?
 
     private enum Field { case current, new, confirm }
@@ -97,6 +98,7 @@ struct ChangePasswordView: View {
         .onTapGesture { focused = nil }
     }
 
+    @ViewBuilder
     private func passwordField(_ placeholder: String, text: Binding<String>,
                                 field: Field, nextField: Field?) -> some View {
         let isValid: Bool = {
@@ -107,21 +109,37 @@ struct ChangePasswordView: View {
             }
         }()
 
-        return SecureField("", text: text,
-                           prompt: Text(placeholder).foregroundColor(.xuraTextTertiary))
-            .font(.montserrat(16))
-            .foregroundColor(.white)
-            .keyboardType(.numberPad)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 16)
-            .frame(height: 56)
-            .xuraActionCard(border: text.wrappedValue.isEmpty ? .xuraGlassBorder
-                            : (isValid ? .xuraCyan : .xuraError))
-            .focused($focused, equals: field)
-            .onSubmit {
-                if let next = nextField { focused = next }
-                else { Task { await trySave() } }
+        ZStack {
+            if isVisible {
+                TextField("", text: text,
+                          prompt: Text(placeholder).foregroundColor(.xuraTextTertiary))
+            } else {
+                SecureField("", text: text,
+                            prompt: Text(placeholder).foregroundColor(.xuraTextTertiary))
             }
+        }
+        .font(.montserrat(16))
+        .foregroundColor(.white)
+        .keyboardType(.numberPad)
+        .multilineTextAlignment(.center)
+        .padding(.leading, 16)
+        .padding(.trailing, 48)
+        .frame(height: 56)
+        .xuraActionCard(border: text.wrappedValue.isEmpty ? .xuraGlassBorder
+                        : (isValid ? .xuraCyan : .xuraError))
+        .overlay(alignment: .trailing) {
+            Button { isVisible.toggle() } label: {
+                Image(systemName: isVisible ? "eye.slash" : "eye")
+                    .foregroundColor(.xuraTextTertiary)
+                    .padding(.trailing, 16)
+            }
+            .buttonStyle(.plain)
+        }
+        .focused($focused, equals: field)
+        .onSubmit {
+            if let next = nextField { focused = next }
+            else { Task { await trySave() } }
+        }
     }
 
     private var canSave: Bool {

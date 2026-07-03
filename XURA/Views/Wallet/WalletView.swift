@@ -66,7 +66,10 @@ struct WalletView: View {
             .refreshable { await refreshBalance() }
         }
         .task { await refreshBalance() }
-        .onAppear { playEntryAnimation() }
+        .onAppear {
+            isMainnet = UserPrefs.isMainnet
+            playEntryAnimation()
+        }
     }
 
     private func playEntryAnimation() {

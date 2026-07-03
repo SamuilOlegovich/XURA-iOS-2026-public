@@ -324,8 +324,13 @@ struct ColorGameView: View {
             return
         }
 
+        let colorCode = color == .red ? "r" : "b"
+        let xrp       = roundedAmount
+        let xrpFmt    = xrp.truncatingRemainder(dividingBy: 1) == 0
+                            ? "\(Int(xrp))"
+                            : String(format: "%.1f", xrp)
         let ref  = UserPrefs.referralCode
-        let memo = "BET:\(color.rawValue):\(ref)"
+        let memo = "RLT:\(colorCode)@\(xrpFmt):\(ref)"
 
         do {
             guard let address = UserPrefs.walletAddress else { throw XrplError.accountNotFound }

@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct SetupReferralView: View {
-    @Environment(AppCoordinator.self) private var coordinator
+    var onComplete: () -> Void
 
     @State private var code      = ""
     @State private var activated = false
@@ -53,8 +53,7 @@ struct SetupReferralView: View {
                                     .font(.xuraCardTitle)
                             }
                             .foregroundColor(.xuraBlack)
-                            .frame(height: 56)
-                            .frame(maxWidth: .infinity)
+                            .frame(height: 56).frame(maxWidth: .infinity)
                             .background(activated ? Color.xuraSuccess : Color.xuraGold)
                             .clipShape(RoundedRectangle(cornerRadius: 20))
                         }
@@ -63,7 +62,7 @@ struct SetupReferralView: View {
                         .animation(.easeInOut(duration: 0.2), value: activated)
                     }
 
-                    Button { coordinator.unlockToMain() } label: {
+                    Button { onComplete() } label: {
                         Text(trimmedCode.isEmpty ? "SKIP" : "Continue without code")
                             .font(.xuraBody)
                             .foregroundColor(.xuraTextTertiary)
@@ -73,7 +72,11 @@ struct SetupReferralView: View {
             }
         }
         .navigationBarBackButtonHidden(true)
-        .onAppear { focused = true }
+        .onAppear {
+            focused = true
+            // Pre-fill if a code is already saved
+            if let existing = UserPrefs.referredBy { code = existing }
+        }
     }
 
     private var trimmedCode: String {
@@ -85,11 +88,13 @@ struct SetupReferralView: View {
         UserPrefs.referredBy = trimmedCode
         withAnimation { activated = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
-            coordinator.unlockToMain()
+            onComplete()
         }
     }
 }
 
 #Preview {
-    NavigationStack { SetupReferralView().environment(AppCoordinator()) }
+    NavigationStack {
+        SetupReferralView { }
+    }
 }

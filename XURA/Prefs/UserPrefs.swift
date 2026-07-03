@@ -25,7 +25,9 @@ struct UserPrefs {
     }
 
     static var isMainnet: Bool {
-        get { UserDefaults.standard.bool(forKey: PrefsKeys.isMainnet) }
+        get { UserDefaults.standard.object(forKey: PrefsKeys.isMainnet) == nil
+              ? true
+              : UserDefaults.standard.bool(forKey: PrefsKeys.isMainnet) }
         set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.isMainnet) }
     }
 
@@ -95,5 +97,11 @@ struct UserPrefs {
     static var referralCode: String {
         get { UserDefaults.standard.string(forKey: PrefsKeys.referralCode) ?? "0" }
         set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.referralCode) }
+    }
+
+    // Custom game server address — overrides NetworkConfig defaults when set in dev mode.
+    static var customGameServer: String? {
+        get { UserDefaults.standard.string(forKey: PrefsKeys.customGameServer) }
+        set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.customGameServer) }
     }
 }

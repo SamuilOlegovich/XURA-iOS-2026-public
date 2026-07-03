@@ -46,6 +46,7 @@ enum AppRoute: Hashable {
     // Settings
     case selectLanguage
     case infoMain
+    case devSettings
 
     func hash(into hasher: inout Hasher) {
         switch self {

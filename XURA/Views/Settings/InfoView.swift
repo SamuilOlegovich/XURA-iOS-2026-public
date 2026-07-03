@@ -4,6 +4,9 @@ struct InfoView: View {
     @Environment(AppCoordinator.self) private var coordinator
     private let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
 
+    @State private var devTapCount   = 0
+    @State private var tapResetTask: Task<Void, any Error>? = nil
+
     var body: some View {
         ZStack {
             Color.xuraBlack.ignoresSafeArea()
@@ -11,16 +14,12 @@ struct InfoView: View {
                 VStack(spacing: 0) {
                     XuraLogo(size: 100)
                         .padding(.top, 32)
-                    Text("XURA v\(version)")
-                        .font(.montserrat(18, weight: .bold))
-                        .foregroundColor(.xuraTextPrimary)
-                        .padding(.top, 12)
                     Text("Non-custodial XRP Wallet + Blockchain Games")
                         .font(.xuraMicro)
                         .tracking(0.8)
                         .foregroundColor(.xuraTextTertiary)
                         .multilineTextAlignment(.center)
-                        .padding(.top, 6)
+                        .padding(.top, 10)
                         .padding(.bottom, 32)
                         .padding(.horizontal, 32)
 
@@ -60,7 +59,22 @@ struct InfoView: View {
                             limitRow("Min fee", "~0.000012 XRP")
                         }
                     }
-                    .padding(.horizontal, 24).padding(.bottom, 40)
+                    .padding(.horizontal, 24).padding(.bottom, 32)
+
+                    VStack(spacing: 4) {
+                        Text("v\(version)")
+                            .font(.xuraMicro)
+                            .foregroundColor(.xuraTextTertiary.opacity(0.5))
+                            .onTapGesture { handleVersionTap() }
+                        if devTapCount >= 4 {
+                            Text("\(7 - devTapCount) more...")
+                                .font(.system(size: 10))
+                                .foregroundColor(.xuraTextTertiary.opacity(0.3))
+                                .transition(.opacity)
+                                .animation(.easeInOut(duration: 0.2), value: devTapCount)
+                        }
+                    }
+                    .padding(.bottom, 40)
                 }
             }
         }
@@ -89,6 +103,20 @@ struct InfoView: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .xuraGlassCard()
+    }
+
+    private func handleVersionTap() {
+        devTapCount += 1
+        tapResetTask?.cancel()
+        if devTapCount >= 7 {
+            devTapCount = 0
+            coordinator.push(.devSettings)
+        } else {
+            tapResetTask = Task { @MainActor in
+                try await Task.sleep(for: .seconds(2))
+                withAnimation { devTapCount = 0 }
+            }
+        }
     }
 
     private func bulletPoint(_ text: String) -> some View {

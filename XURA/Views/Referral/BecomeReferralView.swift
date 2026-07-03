@@ -3,9 +3,11 @@ import SwiftUI
 struct BecomeReferralView: View {
     @Environment(AppCoordinator.self) private var coordinator
 
-    @State private var isWaiting   = false
-    @State private var errorMsg    = ""
-    @State private var showRestore = false
+    @State private var isWaiting     = false
+    @State private var errorMsg      = ""
+    @State private var showRestore   = false
+    @State private var referredCode  = UserPrefs.referredBy ?? ""
+    @State private var referralSaved = false
 
     var body: some View {
         ZStack {
@@ -36,15 +38,6 @@ struct BecomeReferralView: View {
                                 .padding(.horizontal, 32)
                                 .padding(.bottom, 32)
 
-                            Text("66 XRP")
-                                .font(.montserrat(40, weight: .bold))
-                                .foregroundColor(.xuraGold)
-                                .padding(.bottom, 4)
-                            Text("one-time registration fee")
-                                .font(.xuraMicro).tracking(1.0)
-                                .foregroundColor(.xuraTextTertiary)
-                                .padding(.bottom, 8)
-
                             if !errorMsg.isEmpty {
                                 Text(errorMsg)
                                     .font(.xuraMicro).foregroundColor(.xuraError)
@@ -54,12 +47,15 @@ struct BecomeReferralView: View {
 
                             Spacer(minLength: 0)
 
+                            referredBySection
+                                .padding(.bottom, 16)
+
                             VStack(spacing: 12) {
                                 XuraCardButton(
                                     title: "REGISTER — 66 XRP",
                                     subtitle: "Get your unique referral code",
                                     systemIcon: "person.badge.plus.fill",
-                                    color: .xuraCyan
+                                    color: .xuraGold
                                 ) { Task { await performReferral(isRestore: false) } }
 
                                 Text("— or —")
@@ -69,7 +65,7 @@ struct BecomeReferralView: View {
                                     title: "RESTORE CODE — 13 XRP",
                                     subtitle: "Recover a previously issued code",
                                     systemIcon: "arrow.clockwise",
-                                    color: .xuraTextTertiary
+                                    color: .xuraCyan
                                 ) { Task { await performReferral(isRestore: true) } }
                             }
                             .padding(.bottom, 40)
@@ -88,6 +84,60 @@ struct BecomeReferralView: View {
             }
             ToolbarItem(placement: .principal) {
                 Text("BECOME A REFERRAL").font(.xuraCardTitle).foregroundColor(.xuraTextPrimary)
+            }
+        }
+    }
+
+    private var referredBySection: some View {
+        VStack(spacing: 10) {
+            Text("— WHO REFERRED YOU? —")
+                .font(.xuraMicro).tracking(1.0)
+                .foregroundColor(.xuraTextTertiary)
+
+            HStack(spacing: 8) {
+                TextField("Referral code", text: $referredCode)
+                    .font(.xuraBody)
+                    .foregroundColor(.xuraTextPrimary)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.characters)
+                    .padding(.horizontal, 12)
+                    .frame(height: 44)
+                    .background(Color.xuraGlassFill)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12)
+                            .strokeBorder(Color.xuraGlassBorder, lineWidth: 1)
+                    )
+
+                Button {
+                    let trimmed = referredCode.trimmingCharacters(in: .whitespaces)
+                    UserPrefs.referredBy = trimmed.isEmpty ? nil : trimmed
+                    referralSaved = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                        referralSaved = false
+                    }
+                } label: {
+                    Text(referralSaved ? "SAVED" : "SAVE")
+                        .font(.montserrat(12, weight: .bold))
+                        .foregroundColor(referralSaved ? .xuraSuccess : .xuraCyan)
+                        .frame(width: 64, height: 44)
+                        .background(
+                            (referralSaved ? Color.xuraSuccess : Color.xuraCyan).opacity(0.15)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 24)
+
+            if referralSaved {
+                Text(referredCode.isEmpty ? "Code removed" : "Saved: \(referredCode)")
+                    .font(.xuraMicro)
+                    .foregroundColor(.xuraSuccess)
+            } else if !referredCode.isEmpty {
+                Text("Referred by: \(referredCode)")
+                    .font(.xuraMicro)
+                    .foregroundColor(.xuraTextTertiary)
             }
         }
     }

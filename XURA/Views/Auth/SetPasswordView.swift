@@ -3,10 +3,11 @@ import SwiftUI
 struct SetPasswordView: View {
     var onDone: () -> Void
 
-    @State private var password = ""
-    @State private var confirm  = ""
-    @State private var error    = ""
+    @State private var password  = ""
+    @State private var confirm   = ""
+    @State private var error     = ""
     @State private var submitted = false
+    @State private var isVisible = false
     @FocusState private var focusedField: Field?
 
     private enum Field { case password, confirm }
@@ -34,29 +35,61 @@ struct SetPasswordView: View {
                     .padding(.bottom, 32)
 
                 VStack(spacing: 12) {
-                    SecureField("", text: $password,
-                                prompt: Text("New password").foregroundColor(.xuraTextTertiary))
-                        .font(.montserrat(16))
-                        .foregroundColor(.white)
-                        .keyboardType(.numberPad)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 16)
-                        .frame(height: 56)
-                        .xuraActionCard(border: password.count >= 6 ? .xuraCyan : .xuraGlassBorder)
-                        .focused($focusedField, equals: .password)
-                        .onSubmit { focusedField = .confirm }
+                    ZStack {
+                        if isVisible {
+                            TextField("", text: $password,
+                                      prompt: Text("New password").foregroundColor(.xuraTextTertiary))
+                        } else {
+                            SecureField("", text: $password,
+                                        prompt: Text("New password").foregroundColor(.xuraTextTertiary))
+                        }
+                    }
+                    .font(.montserrat(16))
+                    .foregroundColor(.white)
+                    .keyboardType(.numberPad)
+                    .multilineTextAlignment(.center)
+                    .padding(.leading, 16)
+                    .padding(.trailing, 48)
+                    .frame(height: 56)
+                    .xuraActionCard(border: password.count >= 6 ? .xuraCyan : .xuraGlassBorder)
+                    .overlay(alignment: .trailing) {
+                        Button { isVisible.toggle() } label: {
+                            Image(systemName: isVisible ? "eye.slash" : "eye")
+                                .foregroundColor(.xuraTextTertiary)
+                                .padding(.trailing, 16)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .focused($focusedField, equals: .password)
+                    .onSubmit { focusedField = .confirm }
 
-                    SecureField("", text: $confirm,
-                                prompt: Text("Confirm password").foregroundColor(.xuraTextTertiary))
-                        .font(.montserrat(16))
-                        .foregroundColor(.white)
-                        .keyboardType(.numberPad)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 16)
-                        .frame(height: 56)
-                        .xuraActionCard(border: !confirm.isEmpty && confirm == password ? .xuraSuccess : .xuraGlassBorder)
-                        .focused($focusedField, equals: .confirm)
-                        .onSubmit { trySet() }
+                    ZStack {
+                        if isVisible {
+                            TextField("", text: $confirm,
+                                      prompt: Text("Confirm password").foregroundColor(.xuraTextTertiary))
+                        } else {
+                            SecureField("", text: $confirm,
+                                        prompt: Text("Confirm password").foregroundColor(.xuraTextTertiary))
+                        }
+                    }
+                    .font(.montserrat(16))
+                    .foregroundColor(.white)
+                    .keyboardType(.numberPad)
+                    .multilineTextAlignment(.center)
+                    .padding(.leading, 16)
+                    .padding(.trailing, 48)
+                    .frame(height: 56)
+                    .xuraActionCard(border: !confirm.isEmpty && confirm == password ? .xuraSuccess : .xuraGlassBorder)
+                    .overlay(alignment: .trailing) {
+                        Button { isVisible.toggle() } label: {
+                            Image(systemName: isVisible ? "eye.slash" : "eye")
+                                .foregroundColor(.xuraTextTertiary)
+                                .padding(.trailing, 16)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .focused($focusedField, equals: .confirm)
+                    .onSubmit { trySet() }
                 }
                 .padding(.horizontal, 24)
 

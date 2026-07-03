@@ -6,6 +6,7 @@ struct EnterPasswordView: View {
     @State private var password = ""
     @State private var error = ""
     @State private var shakeOffset: CGFloat = 0
+    @State private var isVisible = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -23,18 +24,35 @@ struct EnterPasswordView: View {
                     .foregroundColor(.xuraTextPrimary)
                     .padding(.bottom, 32)
 
-                SecureField("", text: $password, prompt: Text("Password").foregroundColor(.xuraTextTertiary))
-                    .font(.montserrat(16))
-                    .foregroundColor(.white)
-                    .keyboardType(.numberPad)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-                    .frame(height: 56)
-                    .xuraActionCard(border: .xuraGlassBorder)
-                    .padding(.horizontal, 24)
-                    .focused($focused)
-                    .onSubmit { tryUnlock() }
-                    .offset(x: shakeOffset)
+                ZStack {
+                    if isVisible {
+                        TextField("", text: $password,
+                                  prompt: Text("Password").foregroundColor(.xuraTextTertiary))
+                    } else {
+                        SecureField("", text: $password,
+                                    prompt: Text("Password").foregroundColor(.xuraTextTertiary))
+                    }
+                }
+                .font(.montserrat(16))
+                .foregroundColor(.white)
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.center)
+                .padding(.leading, 16)
+                .padding(.trailing, 48)
+                .frame(height: 56)
+                .xuraActionCard(border: .xuraGlassBorder)
+                .overlay(alignment: .trailing) {
+                    Button { isVisible.toggle() } label: {
+                        Image(systemName: isVisible ? "eye.slash" : "eye")
+                            .foregroundColor(.xuraTextTertiary)
+                            .padding(.trailing, 16)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 24)
+                .focused($focused)
+                .onSubmit { tryUnlock() }
+                .offset(x: shakeOffset)
 
                 if !error.isEmpty {
                     Text(error)
