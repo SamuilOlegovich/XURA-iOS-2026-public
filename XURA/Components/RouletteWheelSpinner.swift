@@ -28,6 +28,7 @@ struct RouletteWheelSpinner: View {
     @State private var spinTask:       Task<Void, Never>? = nil
     @State private var idleTask:       Task<Void, Never>? = nil
     @State private var isIdleSpinning: Bool   = false
+    @State private var idleSpeed:      Double = 0   // текущая скорость idle-спина (°/frame)
 
     private let sectorDeg: Double = 360.0 / 37.0
 
@@ -223,32 +224,40 @@ struct RouletteWheelSpinner: View {
         }
     }
 
-    // LIVE mode: spin continuously at idle speed until number arrives
+    // LIVE mode: стартуем сразу с высокой скорости и тормозим до минимума
     private func startIdleSpin() {
         isIdleSpinning = true
+        idleSpeed = Double(Int.random(in: 24...30))   // быстрый старт как у TRIAL
+
         idleTask = Task { @MainActor in
             do {
-                while true {
-                    try await Task.sleep(nanoseconds: 16_666_667)  // ~60 fps
-                    rotation -= 3.5
+                while isIdleSpinning {
+                    rotation  -= idleSpeed
+                    let next   = idleSpeed * decelFactor
+                    idleSpeed  = next < 3.2 ? 3.2 : next   // не даём упасть ниже минимума
+                    try await Task.sleep(nanoseconds: 16_666_667)
                 }
             } catch {}
         }
     }
 
-    // LIVE mode: server result arrived — decelerate from current rotation and land on number
+    // LIVE mode: результат пришёл — продолжаем с текущей скорости без рывка
     private func landFrom(currentRotation current: Double, on number: Int) {
-        let idx  = rouletteWheelOrder.firstIndex(of: number) ?? 0
-        let land = Double(idx) * sectorDeg + sectorDeg / 2
-        // Find a landing target 1–2 extra laps past the natural decel stop point
-        let naturalDist = 3.5 / (1.0 - decelFactor)
-        let extra       = Double(Int.random(in: 1...2))
-        let baseK       = ceil(-(current - naturalDist + land) / 360.0)
-        let minK        = Int(baseK) + Int(extra)
-        let targetPos   = -land - Double(minK) * 360.0
-        let rawDist     = current - targetPos
-        let neededDist  = rawDist > naturalDist ? rawDist : naturalDist
-        let speed0      = neededDist * (1.0 - decelFactor)
+        let idx   = rouletteWheelOrder.firstIndex(of: number) ?? 0
+        let land  = Double(idx) * sectorDeg + sectorDeg / 2
+        let speed = idleSpeed   // снимаем текущую скорость до отмены task
+
+        // Считаем, куда естественно докатится колесо с этой скоростью
+        let naturalDist = speed / (1.0 - decelFactor)
+        // Находим ближайшую корректную позицию посадки ПОСЛЕ естественной остановки
+        let baseK    = ceil(-(current - naturalDist + land) / 360.0)
+        let minK     = Int(baseK)   // без лишних оборотов — чтобы не пересчитывать скорость
+        let target   = -land - Double(minK) * 360.0
+        let needed   = current - target
+        // Корректируем стартовую скорость только если нужно чуть больше/меньше
+        // — не более ±20% от текущей, чтобы не было видимого рывка
+        let raw      = needed * (1.0 - decelFactor)
+        let speed0   = min(speed * 1.2, max(speed * 0.85, raw))
 
         spinTask = Task { @MainActor in
             do {
