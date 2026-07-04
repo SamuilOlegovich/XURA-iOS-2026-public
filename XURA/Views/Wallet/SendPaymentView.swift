@@ -11,6 +11,9 @@ struct SendPaymentView: View {
     @State private var isSending   = false
     @State private var showConfirm          = false
     @State private var showPasswordConfirm  = false
+    @State private var showSentOverlay      = false
+    @State private var sentAmount           = ""
+    @State private var sentDestination      = ""
     @State private var balance: Decimal? = nil
     @State private var balanceLoading = false
     @FocusState private var focusedField: Field?
@@ -20,6 +23,14 @@ struct SendPaymentView: View {
     var body: some View {
         ZStack {
             Color.xuraBlack.ignoresSafeArea()
+
+            if showSentOverlay {
+                PaymentSentOverlay(amount: sentAmount, destination: sentDestination) {
+                    withAnimation(.easeOut(duration: 0.3)) { showSentOverlay = false }
+                    coordinator.pop()
+                }
+                .zIndex(10)
+            }
 
             ScrollView {
                 VStack(spacing: 0) {
@@ -285,10 +296,13 @@ struct SendPaymentView: View {
             let blob = try XrplTxSigner.sign(params)
             let hash = try await XrplClient.submit(txBlob: blob)
 
-            successHash = hash
-            toAddress   = ""
-            amountStr   = ""
-            tagStr      = ""
+            successHash     = hash
+            sentAmount      = amountStr
+            sentDestination = dest
+            toAddress       = ""
+            amountStr       = ""
+            tagStr          = ""
+            withAnimation { showSentOverlay = true }
         } catch {
             errorMsg = error.localizedDescription
         }
