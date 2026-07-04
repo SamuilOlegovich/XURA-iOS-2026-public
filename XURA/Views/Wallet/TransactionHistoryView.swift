@@ -108,12 +108,7 @@ enum TxKind {
     }
 
     func amountColor(isIncoming: Bool) -> Color {
-        switch self {
-        case .gameWin:  return .xuraGold
-        case .gameLose: return .xuraPink
-        case .gameBet:  return .xuraPink
-        default:        return isIncoming ? .xuraSuccess : .xuraPink
-        }
+        isIncoming ? .xuraSuccess : .xuraPink
     }
 
     func detailLine(memo: String?) -> String? {
