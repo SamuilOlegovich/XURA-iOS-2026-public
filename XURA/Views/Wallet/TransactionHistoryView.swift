@@ -65,14 +65,7 @@ enum TxKind {
         }
     }
 
-    var labelColor: Color {
-        switch self {
-        case .gameWin:  return .xuraGold
-        case .gameLose: return .xuraPink
-        case .gameBet:  return .xuraGold
-        default:        return .xuraTextPrimary
-        }
-    }
+    var labelColor: Color { .xuraTextPrimary }
 
     var badgeText: String? {
         switch self {
