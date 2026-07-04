@@ -32,14 +32,18 @@ struct TxDetailSheet: View {
                     VStack(spacing: 20) {
                         // Type + icon
                         HStack(spacing: 14) {
-                            Circle()
-                                .fill(badgeColor.opacity(0.15))
-                                .frame(width: 52, height: 52)
-                                .overlay(
-                                    Image(systemName: iconName)
-                                        .font(.title3.bold())
-                                        .foregroundColor(badgeColor)
-                                )
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 14)
+                                    .fill(badgeColor.opacity(0.14))
+                                    .frame(width: 52, height: 52)
+                                RoundedRectangle(cornerRadius: 14)
+                                    .stroke(badgeColor.opacity(0.30), lineWidth: 1)
+                                    .frame(width: 52, height: 52)
+                                Image(systemName: iconName)
+                                    .font(.system(size: 22, weight: .medium))
+                                    .foregroundColor(badgeColor)
+                            }
+                            .shadow(color: badgeColor.opacity(kind.glowOpacity), radius: kind.glowRadius, x: 0, y: 0)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(typeLabel)
                                     .font(.montserrat(18, weight: .bold))
@@ -133,6 +137,10 @@ struct TxDetailSheet: View {
 
     // MARK: - Helpers
 
+    private var kind: TxKind {
+        tx.result == "tesSUCCESS" ? TxKind.classify(tx) : .other(tx.txType)
+    }
+
     private var explorerURL: URL {
         let base = UserPrefs.isMainnet
             ? "https://livenet.xrpl.org/transactions/"
@@ -142,24 +150,14 @@ struct TxDetailSheet: View {
 
     private var badgeColor: Color {
         if tx.result != "tesSUCCESS" { return .xuraError }
-        if tx.txType != "Payment"    { return .xuraGold }
-        return tx.isIncoming ? .xuraSuccess : .xuraPink
+        return kind.iconColor
     }
 
-    private var iconName: String {
-        if tx.txType != "Payment"  { return "arrow.2.circlepath" }
-        return tx.isIncoming ? "arrow.down" : "arrow.up"
-    }
+    private var iconName: String { kind.iconName }
 
-    private var typeLabel: String {
-        if tx.txType != "Payment" { return tx.txType }
-        return tx.isIncoming ? "Received" : "Sent"
-    }
+    private var typeLabel: String { kind.label }
 
-    private var amountColor: Color {
-        if tx.txType != "Payment" { return .xuraTextTertiary }
-        return tx.isIncoming ? .xuraSuccess : .xuraPink
-    }
+    private var amountColor: Color { kind.amountColor(isIncoming: tx.isIncoming) }
 
     @ViewBuilder
     private func detailRow(_ label: String, value: String, color: Color = .xuraTextPrimary) -> some View {
