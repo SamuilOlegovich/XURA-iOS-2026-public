@@ -87,6 +87,20 @@ struct PaymentSentOverlay: View {
             CoinParticlesView()
 
             VStack(spacing: 0) {
+                // Close button
+                HStack {
+                    Spacer()
+                    Button(action: onDismiss) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 28))
+                            .foregroundColor(.xuraTextTertiary)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.trailing, 24)
+                    .padding(.top, 20)
+                }
+                .opacity(textOpacity)
+
                 Spacer()
 
                 // Icon
@@ -139,7 +153,7 @@ struct PaymentSentOverlay: View {
             withAnimation(.easeOut(duration: 0.35).delay(0.22)) {
                 textOpacity = 1.0
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.8) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5.0) {
                 onDismiss()
             }
         }

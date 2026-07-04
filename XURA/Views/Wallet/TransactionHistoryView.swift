@@ -44,7 +44,7 @@ enum TxKind {
         switch self {
         case .gameWin:                                    return .xuraCyan
         case .gameBet, .referralReward, .lotto:           return .xuraGold
-        case .gameLose:        return .xuraPink
+        case .gameLose:        return .xuraPurple
         case .referralCode:    return .xuraPurple
         case .regularSend:     return .xuraPink
         case .regularReceive:  return .xuraSuccess
@@ -271,8 +271,15 @@ struct TransactionHistoryView: View {
 struct TxRowView: View {
     let tx: XrplTxRecord
 
+    @State private var pulsing = false
+
     private var kind: TxKind { TxKind.classify(tx) }
     private var isSuccess: Bool { tx.result == "tesSUCCESS" }
+
+    private var animDelay: Double {
+        let sum = tx.hash.unicodeScalars.reduce(0) { $0 + Int($1.value) }
+        return Double(sum % 19) * 0.1
+    }
 
     private var amountText: String {
         guard let drops = tx.amountDrops, drops > 0 else { return "" }
@@ -357,16 +364,29 @@ struct TxRowView: View {
     private var iconView: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 12)
-                .fill(kind.iconColor.opacity(0.13))
+                .fill(kind.iconColor.opacity(pulsing ? 0.20 : 0.10))
                 .frame(width: 48, height: 48)
             RoundedRectangle(cornerRadius: 12)
-                .stroke(kind.iconColor.opacity(0.28), lineWidth: 1)
+                .stroke(kind.iconColor.opacity(pulsing ? 0.46 : 0.20), lineWidth: 1)
                 .frame(width: 48, height: 48)
             Image(systemName: kind.iconName)
                 .font(.system(size: 20, weight: .medium))
                 .foregroundColor(kind.iconColor)
+                .scaleEffect(pulsing ? 1.09 : 0.95)
         }
-        .shadow(color: kind.iconColor.opacity(kind.glowOpacity), radius: kind.glowRadius, x: 0, y: 0)
+        .shadow(
+            color: kind.iconColor.opacity(pulsing ? kind.glowOpacity : kind.glowOpacity * 0.35),
+            radius: pulsing ? kind.glowRadius : kind.glowRadius * 0.4,
+            x: 0, y: 0
+        )
+        .onAppear {
+            guard UserPrefs.animationsEnabled else { pulsing = true; return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + animDelay) {
+                withAnimation(.easeInOut(duration: 1.9).repeatForever(autoreverses: true)) {
+                    pulsing = true
+                }
+            }
+        }
     }
 }
 
