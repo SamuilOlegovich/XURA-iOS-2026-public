@@ -107,15 +107,6 @@ enum TxKind {
         }
     }
 
-    var accentBarColor: Color? {
-        switch self {
-        case .gameWin:  return .xuraGold
-        case .gameLose: return .xuraPink
-        case .gameBet:  return Color.xuraGold.opacity(0.55)
-        default:        return nil
-        }
-    }
-
     func amountColor(isIncoming: Bool) -> Color {
         switch self {
         case .gameWin:  return .xuraGold
@@ -378,15 +369,6 @@ struct TxRowView: View {
             }
         }
         .padding(.vertical, 10)
-        .padding(.leading, kind.accentBarColor != nil ? 8 : 0)
-        .overlay(alignment: .leading) {
-            if let accent = kind.accentBarColor {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(accent)
-                    .frame(width: 3)
-                    .padding(.vertical, 6)
-            }
-        }
         .opacity(isSuccess ? 1 : 0.5)
     }
 
