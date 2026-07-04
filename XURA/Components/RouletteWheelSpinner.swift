@@ -200,29 +200,26 @@ struct RouletteWheelSpinner: View {
 
     // MARK: - Spin logic
 
+    private let decelFactor: Double = 0.982   // speed multiplier per frame
+    private let minSpeed:    Double = 0.35    // °/frame — stop decel loop below this
+
     // TRIAL mode: number is known upfront, spin directly to it
     private func spinTo(_ number: Int) {
         spinTask?.cancel()
-        let idx    = rouletteWheelOrder.firstIndex(of: number) ?? 0
-        let land   = Double(idx) * sectorDeg + sectorDeg / 2
-        let spins  = Double(Int.random(in: 7...10))
-        let target = -(spins * 360 + land)
+        let idx  = rouletteWheelOrder.firstIndex(of: number) ?? 0
+        let land = Double(idx) * sectorDeg + sectorDeg / 2
+        // Starting speed calibrated so natural deceleration covers exactly the target distance
+        let laps   = Double(Int.random(in: 5...8))
+        let dist   = laps * 360.0 + land
+        let speed0 = dist * (1.0 - decelFactor)   // geometric series: S = v / (1 - d)
 
         spinTask = Task { @MainActor in
             do {
                 shownResult = nil
                 rotation    = 0
-                try await Task.sleep(for: .milliseconds(60))
-                withAnimation(.easeOut(duration: 5.0)) { rotation = target }
-                try await Task.sleep(for: .milliseconds(5_340))
-                withAnimation(.spring(response: 0.45, dampingFraction: 0.55)) {
-                    shownResult = number
-                }
-                try await Task.sleep(for: .milliseconds(1_600))
-                onSpinComplete?(number)
-            } catch {
-                // cancelled — view disappeared or Skip was pressed
-            }
+                try await Task.sleep(for: .milliseconds(16))
+                try await runDecel(speed0: speed0, land: land, number: number)
+            } catch {}
         }
     }
 
@@ -235,35 +232,59 @@ struct RouletteWheelSpinner: View {
                     try await Task.sleep(nanoseconds: 16_666_667)  // ~60 fps
                     rotation -= 3.5
                 }
-            } catch {
-                // Task cancelled — number arrived or view disappeared
-            }
+            } catch {}
         }
     }
 
     // LIVE mode: server result arrived — decelerate from current rotation and land on number
     private func landFrom(currentRotation current: Double, on number: Int) {
-        let idx      = rouletteWheelOrder.firstIndex(of: number) ?? 0
-        let land     = Double(idx) * sectorDeg + sectorDeg / 2
-        // current is negative (e.g. -1234°). Compute target so wheel does 5-7 more full rotations
-        // and ends with sector[idx] under the pointer.
-        let fullDone = floor(-current / 360.0)
-        let extra    = Double(Int.random(in: 5...7))
-        let target   = -((fullDone + extra + 1) * 360.0 + land)
+        let idx  = rouletteWheelOrder.firstIndex(of: number) ?? 0
+        let land = Double(idx) * sectorDeg + sectorDeg / 2
+        // Find a landing target 1–2 extra laps past the natural decel stop point
+        let naturalDist = 3.5 / (1.0 - decelFactor)
+        let extra       = Double(Int.random(in: 1...2))
+        let baseK       = ceil(-(current - naturalDist + land) / 360.0)
+        let minK        = Int(baseK) + Int(extra)
+        let targetPos   = -land - Double(minK) * 360.0
+        let rawDist     = current - targetPos
+        let neededDist  = rawDist > naturalDist ? rawDist : naturalDist
+        let speed0      = neededDist * (1.0 - decelFactor)
 
         spinTask = Task { @MainActor in
             do {
-                withAnimation(.easeOut(duration: 5.0)) { rotation = target }
-                try await Task.sleep(for: .milliseconds(5_340))
-                withAnimation(.spring(response: 0.45, dampingFraction: 0.55)) {
-                    shownResult = number
-                }
-                try await Task.sleep(for: .milliseconds(1_600))
-                onSpinComplete?(number)
-            } catch {
-                // cancelled — Skip was pressed after number arrived
-            }
+                try await runDecel(speed0: speed0, land: land, number: number)
+            } catch {}
         }
+    }
+
+    // Shared deceleration loop: starts at max speed, decelerates frame-by-frame, snaps to sector
+    @MainActor
+    private func runDecel(speed0: Double, land: Double, number: Int) async throws {
+        var speed = speed0
+        while speed > minSpeed {
+            rotation -= speed
+            speed    *= decelFactor
+            try await Task.sleep(nanoseconds: 16_666_667)
+        }
+        // Snap precisely to the target sector (forward, < 360° away)
+        let snapTarget = nearestForwardLanding(from: rotation, land: land)
+        let snapDist   = abs(snapTarget - rotation)
+        if snapDist > 0.1 {
+            let dur = min(0.9, snapDist / 130.0)
+            withAnimation(.easeOut(duration: dur)) { rotation = snapTarget }
+            try await Task.sleep(for: .milliseconds(Int(dur * 1000) + 80))
+        }
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.55)) { shownResult = number }
+        try await Task.sleep(for: .milliseconds(1_600))
+        onSpinComplete?(number)
+    }
+
+    // Returns the nearest valid landing angle in the forward (negative) direction
+    private func nearestForwardLanding(from current: Double, land: Double) -> Double {
+        let minK = ceil(-(current + land) / 360.0)
+        var t = -land - minK * 360.0
+        if t > current { t -= 360.0 }
+        return t
     }
 }
 
