@@ -71,7 +71,6 @@ enum TxKind {
         switch self {
         case .gameWin:  return "WIN"
         case .gameLose: return "LOSE"
-        case .gameBet:  return "BET"
         default:        return nil
         }
     }
