@@ -42,7 +42,8 @@ enum TxKind {
 
     var iconColor: Color {
         switch self {
-        case .gameWin, .gameBet, .referralReward, .lotto: return .xuraGold
+        case .gameWin:                                    return .xuraSuccess
+        case .gameBet, .referralReward, .lotto:           return .xuraGold
         case .gameLose:        return .xuraPink
         case .referralCode:    return .xuraPurple
         case .regularSend:     return .xuraPink
