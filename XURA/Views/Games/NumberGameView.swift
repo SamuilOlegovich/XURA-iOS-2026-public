@@ -130,10 +130,10 @@ struct NumberGameView: View {
                     .font(.xuraMicro)
                     .foregroundColor(.xuraTextTertiary)
                     .padding(.bottom, 16)
-                if canSkip {
-                    skipButton
-                        .padding(.bottom, 48)
-                }
+                skipButton
+                    .padding(.bottom, 48)
+                    .opacity(canSkip ? 1 : 0)
+                    .allowsHitTesting(canSkip)
             }
         }
     }
@@ -453,9 +453,17 @@ struct NumberGameView: View {
         let xrpStr = String(format: "+%.6f XRP", Double(drops) / 1_000_000)
 
         let parts  = text.components(separatedBy: ":")
-        let cmd    = parts[0]
-        let number = parts.count > 1 ? (Int(parts[1]) ?? 0) : 0
-        let won    = cmd == "WIN" || cmd == "JKPT" || cmd == "LOTO"
+        var number = 0
+        var won    = false
+
+        if text.hasPrefix("RLT:"), parts.count >= 3 {
+            number = Int(parts[1]) ?? 0
+            won    = parts[2] == "WIN"
+        } else {
+            let cmd = parts[0]
+            number  = parts.count > 1 ? (Int(parts[1]) ?? 0) : 0
+            won     = cmd == "WIN" || cmd == "JKPT" || cmd == "LOTO"
+        }
 
         return (number: number, isWin: won, message: won ? xrpStr : "")
     }

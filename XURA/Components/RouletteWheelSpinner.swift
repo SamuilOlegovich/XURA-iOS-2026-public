@@ -212,7 +212,8 @@ struct RouletteWheelSpinner: View {
         // Starting speed calibrated so natural deceleration covers exactly the target distance
         let laps   = Double(Int.random(in: 5...8))
         let dist   = laps * 360.0 + land
-        let speed0 = dist * (1.0 - decelFactor)   // geometric series: S = v / (1 - d)
+        // Actual travel = (speed0 - minSpeed)/(1-d); solve for speed0:
+        let speed0 = dist * (1.0 - decelFactor) + minSpeed
 
         spinTask = Task { @MainActor in
             do {
@@ -224,40 +225,39 @@ struct RouletteWheelSpinner: View {
         }
     }
 
-    // LIVE mode: стартуем сразу с высокой скорости и тормозим до минимума
+    // LIVE mode: крутим на максимальной скорости — без торможения, ждём ответа сервера
     private func startIdleSpin() {
         isIdleSpinning = true
-        idleSpeed = Double(Int.random(in: 24...30))   // быстрый старт как у TRIAL
+        idleSpeed = 24.0   // константная максимальная скорость, деселерации нет
 
         idleTask = Task { @MainActor in
             do {
                 while isIdleSpinning {
-                    rotation  -= idleSpeed
-                    let next   = idleSpeed * decelFactor
-                    idleSpeed  = next < 3.2 ? 3.2 : next   // не даём упасть ниже минимума
+                    rotation -= idleSpeed   // постоянная скорость, без decel
                     try await Task.sleep(nanoseconds: 16_666_667)
                 }
             } catch {}
         }
     }
 
-    // LIVE mode: результат пришёл — продолжаем с текущей скорости без рывка
+    // LIVE mode: ответ пришёл — начинаем тормозить с текущей скорости, без рывка
     private func landFrom(currentRotation current: Double, on number: Int) {
         let idx   = rouletteWheelOrder.firstIndex(of: number) ?? 0
         let land  = Double(idx) * sectorDeg + sectorDeg / 2
-        let speed = idleSpeed   // снимаем текущую скорость до отмены task
+        let speed = idleSpeed   // снимаем скорость до отмены task
 
-        // Считаем, куда естественно докатится колесо с этой скоростью
-        let naturalDist = speed / (1.0 - decelFactor)
-        // Находим ближайшую корректную позицию посадки ПОСЛЕ естественной остановки
-        let baseK    = ceil(-(current - naturalDist + land) / 360.0)
-        let minK     = Int(baseK)   // без лишних оборотов — чтобы не пересчитывать скорость
-        let target   = -land - Double(minK) * 360.0
-        let needed   = current - target
-        // Корректируем стартовую скорость только если нужно чуть больше/меньше
-        // — не более ±20% от текущей, чтобы не было видимого рывка
-        let raw      = needed * (1.0 - decelFactor)
-        let speed0   = min(speed * 1.2, max(speed * 0.85, raw))
+        // Ближайшая точка посадки к тому месту, куда естественно докатится колесо:
+        //   naturalStop = current - speed/(1-d) ≈ current - 1333°
+        // Выбираем k так, чтобы targetPos ≤ naturalStop и |targetPos - naturalStop| < 360°
+        // → speed0 = needed*(1-d) ≈ speed (<0.5% разница), рывок незаметен
+        // Finite series: actual travel = (speed - minSpeed)/(1-d)
+        let naturalDist = (speed - minSpeed) / (1.0 - decelFactor)
+        let naturalStop = current - naturalDist
+        let minK = Int(ceil(-(naturalStop + land) / 360.0))
+        var targetPos = -land - Double(minK) * 360.0
+        if targetPos > naturalStop { targetPos -= 360.0 }
+        let needed = current - targetPos
+        let speed0 = needed * (1.0 - decelFactor) + minSpeed
 
         spinTask = Task { @MainActor in
             do {
@@ -275,25 +275,23 @@ struct RouletteWheelSpinner: View {
             speed    *= decelFactor
             try await Task.sleep(nanoseconds: 16_666_667)
         }
-        // Snap precisely to the target sector (forward, < 360° away)
-        let snapTarget = nearestForwardLanding(from: rotation, land: land)
+        // Snap to nearest valid landing in either direction (overshoot or undershoot < 1°)
+        let snapTarget = nearestLanding(from: rotation, land: land)
         let snapDist   = abs(snapTarget - rotation)
-        if snapDist > 0.1 {
-            let dur = min(0.9, snapDist / 130.0)
+        if snapDist > 0.05 {
+            let dur = max(0.08, min(0.35, snapDist / 60.0))
             withAnimation(.easeOut(duration: dur)) { rotation = snapTarget }
-            try await Task.sleep(for: .milliseconds(Int(dur * 1000) + 80))
+            try await Task.sleep(for: .milliseconds(Int(dur * 1000) + 50))
         }
         withAnimation(.spring(response: 0.45, dampingFraction: 0.55)) { shownResult = number }
         try await Task.sleep(for: .milliseconds(1_600))
         onSpinComplete?(number)
     }
 
-    // Returns the nearest valid landing angle in the forward (negative) direction
-    private func nearestForwardLanding(from current: Double, land: Double) -> Double {
-        let minK = ceil(-(current + land) / 360.0)
-        var t = -land - minK * 360.0
-        if t > current { t -= 360.0 }
-        return t
+    // Returns the nearest valid landing — shortest snap in either direction (max ≈ half sector)
+    private func nearestLanding(from current: Double, land: Double) -> Double {
+        let k = (-(current + land) / 360.0).rounded()
+        return -land - k * 360.0
     }
 }
 

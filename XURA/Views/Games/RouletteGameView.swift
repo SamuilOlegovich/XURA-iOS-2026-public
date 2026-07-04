@@ -518,31 +518,31 @@ struct RouletteGameView: View {
                     .foregroundColor(.xuraTextTertiary)
                     .padding(.bottom, 16)
 
-                if canSkip {
-                    Button {
-                        withAnimation(.easeOut(duration: 0.25)) { showWheel = false }
-                        if UserPrefs.isLiveMode {
-                            liveWaitTask?.cancel()
-                            coordinator.startLiveBackgroundWait()
-                        } else {
-                            let won = pendingWon; let display = pendingDisplay
-                            Task { @MainActor in
-                                try? await Task.sleep(for: .seconds(2))
-                                coordinator.pendingGameResult = PendingGameResult(isWin: won, message: display)
-                            }
+                Button {
+                    withAnimation(.easeOut(duration: 0.25)) { showWheel = false }
+                    if UserPrefs.isLiveMode {
+                        liveWaitTask?.cancel()
+                        coordinator.startLiveBackgroundWait()
+                    } else {
+                        let won = pendingWon; let display = pendingDisplay
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .seconds(2))
+                            coordinator.pendingGameResult = PendingGameResult(isWin: won, message: display)
                         }
-                    } label: {
-                        Text("SKIP")
-                            .font(.montserrat(13, weight: .semibold))
-                            .foregroundColor(.xuraTextTertiary)
-                            .padding(.horizontal, 32)
-                            .padding(.vertical, 12)
-                            .background(Color.xuraGlassFill)
-                            .clipShape(Capsule())
-                            .overlay(Capsule().strokeBorder(Color.xuraGlassBorder, lineWidth: 0.5))
                     }
-                    .padding(.bottom, 48)
+                } label: {
+                    Text("SKIP")
+                        .font(.montserrat(13, weight: .semibold))
+                        .foregroundColor(.xuraTextTertiary)
+                        .padding(.horizontal, 32)
+                        .padding(.vertical, 12)
+                        .background(Color.xuraGlassFill)
+                        .clipShape(Capsule())
+                        .overlay(Capsule().strokeBorder(Color.xuraGlassBorder, lineWidth: 0.5))
                 }
+                .padding(.bottom, 48)
+                .opacity(canSkip ? 1 : 0)
+                .allowsHitTesting(canSkip)
             }
         }
     }
