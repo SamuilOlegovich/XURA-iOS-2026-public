@@ -67,13 +67,7 @@ enum TxKind {
 
     var labelColor: Color { .xuraTextPrimary }
 
-    var badgeText: String? {
-        switch self {
-        case .gameWin:  return "WIN"
-        case .gameLose: return "LOSE"
-        default:        return nil
-        }
-    }
+    var badgeText: String? { nil }
 
     var glowRadius: CGFloat {
         switch self {
