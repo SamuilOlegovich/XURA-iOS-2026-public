@@ -8,12 +8,13 @@ struct SlotSpinView: View {
     @State private var centerReel = SlotReelViewModel(reelIndex: 1)
     @State private var rightReel  = SlotReelViewModel(reelIndex: 2)
 
-    @State private var phase:      SpinPhase = .spinning
-    @State private var spinResult: SlotSpinResult? = nil
-    @State private var winLines:   [(payline: SlotPayline, symbol: Int)] = []
-    @State private var countdown:  Int  = 10
+    @State private var phase:       SpinPhase = .spinning
+    @State private var spinResult:  SlotSpinResult? = nil
+    @State private var trialResult: SlotSpinResult? = nil   // stored early for SKIP
+    @State private var winLines:    [(payline: SlotPayline, symbol: Int)] = []
+    @State private var countdown:   Int  = 10
     @State private var liveWaiting: Bool = false
-    @State private var errorMsg:   String = ""
+    @State private var errorMsg:    String = ""
 
     @State private var _spinTask:      Task<Void, Never>?
     @State private var _countdownTask: Task<Void, Never>?
@@ -106,27 +107,36 @@ struct SlotSpinView: View {
 
     // MARK: - Waiting panel
 
+    // SKIP is always visible while spinning:
+    // • TRIAL — snap-stops reels at the pre-computed result immediately
+    // • LIVE  — cancels the wait and hands off to coordinator (same as other flashers)
+    private var canSkip: Bool {
+        UserPrefs.isLiveMode ? liveWaiting : (trialResult != nil)
+    }
+
     private var waitingPanel: some View {
         VStack(spacing: 14) {
             if liveWaiting {
                 Text("WAITING FOR RESULT")
                     .font(.xuraMicro).tracking(1.2)
                     .foregroundColor(.xuraTextTertiary)
-
-                Button { tapSkip() } label: {
-                    Text("SKIP")
-                        .font(.montserrat(12, weight: .semibold))
-                        .foregroundColor(.xuraTextTertiary)
-                        .padding(.horizontal, 28).padding(.vertical, 10)
-                        .background(Color.xuraGlassFill)
-                        .clipShape(Capsule())
-                        .overlay(Capsule().strokeBorder(Color.xuraGlassBorder, lineWidth: 0.5))
-                }
             } else {
                 ProgressView()
                     .tint(.xuraPurple)
                     .scaleEffect(1.3)
             }
+
+            Button { tapSkip() } label: {
+                Text("SKIP")
+                    .font(.montserrat(12, weight: .semibold))
+                    .foregroundColor(.xuraTextTertiary)
+                    .padding(.horizontal, 28).padding(.vertical, 10)
+                    .background(Color.xuraGlassFill)
+                    .clipShape(Capsule())
+                    .overlay(Capsule().strokeBorder(Color.xuraGlassBorder, lineWidth: 0.5))
+            }
+            .opacity(canSkip ? 1 : 0)
+            .allowsHitTesting(canSkip)
 
             if !errorMsg.isEmpty {
                 Text(errorMsg)
@@ -137,6 +147,7 @@ struct SlotSpinView: View {
         }
         .frame(minHeight: 80)
         .animation(.easeInOut(duration: 0.2), value: liveWaiting)
+        .animation(.easeInOut(duration: 0.2), value: canSkip)
         .animation(.easeInOut(duration: 0.2), value: errorMsg)
         .transition(.asymmetric(
             insertion:  .move(edge: .bottom).combined(with: .opacity),
@@ -213,7 +224,7 @@ struct SlotSpinView: View {
             let result = SlotReelStrip.trialSpin(betAmount: bet)
             UserPrefs.trialBalance -= bet
             if result.payout > 0 { UserPrefs.trialBalance += result.payout }
-            // Let reels spin visibly before decelerating to result
+            trialResult = result   // stored now so SKIP can use it immediately
             try? await Task.sleep(for: .milliseconds(1400))
             guard !Task.isCancelled else { return }
             await stopReelsSequentially(result: result)
@@ -397,11 +408,26 @@ struct SlotSpinView: View {
     }
 
     private func tapSkip() {
-        liveWaiting = false
         _spinTask?.cancel()
-        coordinator.startLiveBackgroundWait()
-        cleanup()
-        coordinator.pop()
+
+        if !UserPrefs.isLiveMode {
+            // TRIAL: result already computed — snap-stop reels and show it immediately
+            guard let result = trialResult else { cleanup(); coordinator.pop(); return }
+            let m  = result.matrix
+            let o0 = SlotReelStrip.buildVisualOrder(top: m[0][0], mid: m[1][0], bot: m[2][0])
+            let o1 = SlotReelStrip.buildVisualOrder(top: m[0][1], mid: m[1][1], bot: m[2][1])
+            let o2 = SlotReelStrip.buildVisualOrder(top: m[0][2], mid: m[1][2], bot: m[2][2])
+            leftReel.snapStop(newVisualOrder: o0)
+            centerReel.snapStop(newVisualOrder: o1)
+            rightReel.snapStop(newVisualOrder: o2)
+            showResult(result)
+        } else {
+            // LIVE: hand off to coordinator — SlotResultView reveals when response arrives
+            liveWaiting = false
+            coordinator.startLiveBackgroundWait()
+            cleanup()
+            coordinator.pop()
+        }
     }
 
     private func handleBack() {
