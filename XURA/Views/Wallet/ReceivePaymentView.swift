@@ -27,23 +27,23 @@ struct ReceivePaymentView: View {
                         RoundedRectangle(cornerRadius: 24)
                             .fill(Color.xuraCard)
                             .frame(width: 280, height: 280)
+                            .shadow(color: Color.xuraGold.opacity(0.18), radius: 24, x: 0, y: 0)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 24)
+                                    .strokeBorder(Color.xuraGold.opacity(0.22), lineWidth: 1)
+                            )
 
                         if let mask = qrMask {
-                            LinearGradient(
-                                colors: [.xuraCyan, .xuraBlue, .xuraIndigo,
-                                         .xuraPurple, .xuraMagenta, .xuraPink, .xuraOrange, .xuraGold],
-                                startPoint: .topLeading,
-                                endPoint:   .bottomTrailing
-                            )
-                            .frame(width: 240, height: 240)
-                            .mask(
-                                Image(uiImage: mask)
-                                    .resizable()
-                                    .interpolation(.none)
-                                    .frame(width: 240, height: 240)
-                            )
+                            Color.xuraGold
+                                .frame(width: 240, height: 240)
+                                .mask(
+                                    Image(uiImage: mask)
+                                        .resizable()
+                                        .interpolation(.none)
+                                        .frame(width: 240, height: 240)
+                                )
                         } else {
-                            ProgressView().tint(.xuraCyan)
+                            ProgressView().tint(.xuraGold)
                         }
                     }
                     .padding(.bottom, 24)
@@ -51,7 +51,7 @@ struct ReceivePaymentView: View {
                     // ── Address text ──────────────────────────────────────────
                     Text(address)
                         .font(.montserrat(13))
-                        .foregroundColor(.xuraCyan)
+                        .foregroundColor(.xuraGold)
                         .multilineTextAlignment(.center)
                         .lineLimit(3)
                         .padding(.horizontal, 32)
