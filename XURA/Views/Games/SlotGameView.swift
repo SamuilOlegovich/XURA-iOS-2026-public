@@ -24,9 +24,8 @@ struct SlotGameView: View {
     @State private var _spinTask:      Task<Void, Never>?
     @State private var _countdownTask: Task<Void, Never>?
 
-    // Layout constants shared with overlay
-    private let cellSize = CGSize(width: 90, height: 88)
     private let reelGap:  CGFloat = 8
+    private let reelCellH: CGFloat = 88
 
     private var roundedAmount: Double { parseBetAmount(amountStr) }
     private var validDrops: UInt64? {
@@ -51,22 +50,29 @@ struct SlotGameView: View {
                     .padding(.bottom, 20)
 
                 // ── Reel grid + payline overlay ───────────────────────────
-                ZStack {
-                    HStack(spacing: reelGap) {
-                        SlotReelView(vm: leftReel)
-                        SlotReelView(vm: centerReel)
-                        SlotReelView(vm: rightReel)
-                    }
-
-                    if !winLines.isEmpty {
-                        SlotPaylineOverlay(wins: winLines, cellSize: cellSize, reelGap: reelGap)
-                            .frame(
-                                width:  cellSize.width * 3 + reelGap * 2,
-                                height: cellSize.height * 3
+                // GeometryReader lets each reel fill exactly the same width as the controls panel
+                GeometryReader { geo in
+                    let cw = (geo.size.width - reelGap * 2) / 3
+                    let ch = reelCellH
+                    ZStack {
+                        HStack(spacing: reelGap) {
+                            SlotReelView(vm: leftReel,   reelW: cw)
+                            SlotReelView(vm: centerReel, reelW: cw)
+                            SlotReelView(vm: rightReel,  reelW: cw)
+                        }
+                        if !winLines.isEmpty {
+                            SlotPaylineOverlay(
+                                wins: winLines,
+                                cellSize: CGSize(width: cw, height: ch),
+                                reelGap: reelGap
                             )
+                            .frame(width: geo.size.width, height: ch * 3)
+                        }
                     }
+                    .frame(width: geo.size.width, height: ch * 3)
                 }
-                .padding(.horizontal, 20)
+                .frame(height: reelCellH * 3)
+                .padding(.horizontal, 24)
 
                 Spacer(minLength: 16)
 

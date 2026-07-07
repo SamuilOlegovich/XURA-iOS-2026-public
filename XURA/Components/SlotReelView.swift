@@ -98,9 +98,9 @@ final class SlotReelViewModel {
 
 struct SlotReelView: View {
     let vm: SlotReelViewModel
+    var reelW: CGFloat = 90
 
     private let cellH: CGFloat = 88
-    private let reelW: CGFloat = 90
     private let bg = Color(red: 0.06, green: 0.03, blue: 0.12)
 
     var body: some View {
