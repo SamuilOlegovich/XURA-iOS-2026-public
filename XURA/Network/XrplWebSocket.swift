@@ -12,7 +12,8 @@ actor XrplWebSocket {
     // Outgoing bets go TO these addresses — exclude them so we only process server responses.
     private let gameServerAddresses: Set<String> = [
         NetworkConfig.serverColorRoulette,
-        NetworkConfig.serverNumber
+        NetworkConfig.serverNumber,
+        NetworkConfig.serverSlot
     ]
 
     // MARK: - Public API

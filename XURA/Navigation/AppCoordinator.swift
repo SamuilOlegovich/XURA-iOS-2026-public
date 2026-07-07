@@ -96,7 +96,10 @@ final class AppCoordinator {
         let parts = text.components(separatedBy: ":")
         var win   = false
 
-        if text.hasPrefix("RLT:") {
+        if text.hasPrefix("SLOT:"), parts.count >= 3 {
+            // Server: SLOT:{p0},{p1},{p2}:{WIN|LOSE}
+            win = parts[2] == "WIN"
+        } else if text.hasPrefix("RLT:") {
             if parts.count >= 3 {
                 win = parts[1] == "LOTTO" || parts[2] == "WIN"
             }

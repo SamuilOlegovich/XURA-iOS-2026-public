@@ -9,12 +9,14 @@ struct SlotGameView: View {
     @State private var rightReel  = SlotReelViewModel(reelIndex: 2)
 
     // Game state
-    @State private var phase:      SlotPhase   = .ready
-    @State private var betIdx:     Int         = 1          // index into betAmounts
-    @State private var spinResult: SlotSpinResult? = nil
-    @State private var winLines:   [(payline: SlotPayline, symbol: Int)] = []
-    @State private var countdown:  Int         = 10
-    @State private var gameBalance: Decimal?   = nil
+    @State private var phase:        SlotPhase  = .ready
+    @State private var betIdx:       Int        = 1
+    @State private var spinResult:   SlotSpinResult? = nil
+    @State private var winLines:     [(payline: SlotPayline, symbol: Int)] = []
+    @State private var countdown:    Int        = 10
+    @State private var errorMsg:     String     = ""
+    @State private var gameBalance:  Decimal?   = nil
+    @State private var liveWaiting:  Bool       = false   // LIVE: waiting for server response
 
     @State private var _spinTask:      Task<Void, Never>?
     @State private var _countdownTask: Task<Void, Never>?
@@ -106,7 +108,31 @@ struct SlotGameView: View {
         VStack(spacing: 12) {
             betChips
             spinButton
+
+            // LIVE mode — waiting for server
+            if liveWaiting {
+                Button { tapSkip() } label: {
+                    Text("SKIP")
+                        .font(.montserrat(12, weight: .semibold))
+                        .foregroundColor(.xuraTextTertiary)
+                        .padding(.horizontal, 28).padding(.vertical, 10)
+                        .background(Color.xuraGlassFill)
+                        .clipShape(Capsule())
+                        .overlay(Capsule().strokeBorder(Color.xuraGlassBorder, lineWidth: 0.5))
+                }
+                .transition(.opacity)
+            }
+
+            if !errorMsg.isEmpty {
+                Text(errorMsg)
+                    .font(.xuraMicro)
+                    .foregroundColor(.xuraError)
+                    .multilineTextAlignment(.center)
+                    .transition(.opacity)
+            }
         }
+        .animation(.easeInOut(duration: 0.2), value: liveWaiting)
+        .animation(.easeInOut(duration: 0.2), value: errorMsg)
         .transition(.asymmetric(
             insertion:  .move(edge: .bottom).combined(with: .opacity),
             removal:    .move(edge: .bottom).combined(with: .opacity)
@@ -234,21 +260,160 @@ struct SlotGameView: View {
         phase    = .stopping
         winLines = []
 
+        errorMsg = ""
         _spinTask?.cancel()
         _spinTask = Task {
             if UserPrefs.isLiveMode {
                 await spinLive()
             } else {
-                let result = SlotReelStrip.trialSpin(betAmount: currentBet)
+                // TRIAL: deduct bet, simulate result, credit payout
+                let bet    = currentBet
+                let result = SlotReelStrip.trialSpin(betAmount: bet)
+                UserPrefs.trialBalance -= bet
+                if result.payout > 0 { UserPrefs.trialBalance += result.payout }
+                gameBalance = Decimal(UserPrefs.trialBalance)
                 await stopReelsSequentially(result: result)
             }
         }
     }
 
-    // Placeholder — Phase 5 will wire to XRPL socket
+    // MARK: - LIVE mode
+
+    @MainActor
     private func spinLive() async {
-        let result = SlotReelStrip.trialSpin(betAmount: currentBet)
-        await stopReelsSequentially(result: result)
+        guard let wallet = coordinator.wallet else {
+            errorMsg = "Wallet not loaded"
+            phase    = .ready
+            return
+        }
+        guard let address = UserPrefs.walletAddress else {
+            errorMsg = "No wallet address"
+            phase    = .ready
+            return
+        }
+
+        let bet    = currentBet
+        let xrpFmt = bet.truncatingRemainder(dividingBy: 1) == 0
+            ? "\(Int(bet))"
+            : String(format: "%.1f", bet)
+        let drops = UInt64(bet * 1_000_000)
+        let memo  = "SLOT:\(xrpFmt):\(UserPrefs.referralCode)"
+
+        do {
+            try await XrplWebSocket.shared.connect(subscribeAccount: address)
+
+            async let infoTask   = XrplClient.fetchAccountInfo(address: wallet.address)
+            async let feeTask    = XrplClient.fetchFee()
+            async let ledgerTask = XrplClient.fetchCurrentLedgerIndex()
+            let (info, fee, ledger) = try await (infoTask, feeTask, ledgerTask)
+
+            let params = XrplTxSigner.PaymentParams(
+                wallet:               wallet,
+                destination:          NetworkConfig.serverSlot,
+                destinationTag:       nil,
+                amountDrops:          drops,
+                feeDrops:             fee,
+                sequence:             info.sequence,
+                lastLedgerSequence:   ledger + 4,
+                memoData:             Data(memo.utf8),
+                memoType:             Data("text/plain".utf8)
+            )
+            let blob = try XrplTxSigner.sign(params)
+            _ = try await XrplClient.submit(txBlob: blob)
+
+            liveWaiting = true
+
+            let event = try await XrplWebSocket.shared.waitForPayment(
+                timeout: TimeInterval(UserPrefs.betTimeout)
+            )
+            liveWaiting = false
+
+            if let result = parseLiveResult(event) {
+                await stopReelsSequentially(result: result)
+            } else {
+                errorMsg = "Could not parse server response"
+                phase    = .ready
+            }
+
+        } catch is CancellationError {
+            liveWaiting = false
+            // User skipped — coordinator handles background wait
+        } catch {
+            liveWaiting = false
+            let msg = error.localizedDescription
+            if msg.contains("Timeout") || msg.contains("timeout") {
+                // Timeout: instant stop, show timeout result
+                await snapStopAll()
+                showTimeout()
+            } else {
+                errorMsg = msg
+                phase    = .ready
+            }
+        }
+    }
+
+    // Parse SLOT:{p0},{p1},{p2}:{WIN|LOSE} from XRPL WebSocket event
+    private func parseLiveResult(_ event: [String: Any]) -> SlotSpinResult? {
+        guard let tx    = event["transaction"] as? [String: Any],
+              let memos = tx["Memos"] as? [[String: Any]],
+              let memo  = memos.first?["Memo"] as? [String: Any],
+              let hex   = memo["MemoData"] as? String,
+              let bytes = Data(hexString: hex),
+              let text  = String(data: bytes, encoding: .utf8)?.uppercased()
+        else { return nil }
+
+        // Format: SLOT:{p0},{p1},{p2}:{WIN|LOSE}
+        let parts = text.components(separatedBy: ":")
+        guard parts.count >= 3, parts[0] == "SLOT" else { return nil }
+
+        let stopParts = parts[1].components(separatedBy: ",")
+        guard stopParts.count >= 3,
+              let p0 = Int(stopParts[0].trimmingCharacters(in: .whitespaces)),
+              let p1 = Int(stopParts[1].trimmingCharacters(in: .whitespaces)),
+              let p2 = Int(stopParts[2].trimmingCharacters(in: .whitespaces))
+        else { return nil }
+
+        let isWin  = parts[2].trimmingCharacters(in: .whitespaces) == "WIN"
+        let matrix = SlotReelStrip.buildMatrix(p0: p0, p1: p1, p2: p2)
+
+        // Use local evaluation for payline display; trust server for win/loss
+        let wins = isWin ? SlotReelStrip.evaluate(matrix: matrix) : []
+
+        let meta   = event["meta"] as? [String: Any]
+        let drops  = (meta?["delivered_amount"] as? String).flatMap(UInt64.init) ?? 0
+        let payout = Double(drops) / 1_000_000
+
+        return SlotSpinResult(stops: [p0, p1, p2], matrix: matrix,
+                              wins: wins, payout: payout, isWin: isWin)
+    }
+
+    @MainActor
+    private func snapStopAll() async {
+        // Instant stop — used on timeout / back press during LIVE
+        let idleMatrix = SlotReelStrip.buildMatrix(p0: 0, p1: 0, p2: 0)
+        leftReel.snapStop(newVisualOrder:
+            SlotReelStrip.buildVisualOrder(top: idleMatrix[0][0], mid: idleMatrix[1][0], bot: idleMatrix[2][0]))
+        centerReel.snapStop(newVisualOrder:
+            SlotReelStrip.buildVisualOrder(top: idleMatrix[0][1], mid: idleMatrix[1][1], bot: idleMatrix[2][1]))
+        rightReel.snapStop(newVisualOrder:
+            SlotReelStrip.buildVisualOrder(top: idleMatrix[0][2], mid: idleMatrix[1][2], bot: idleMatrix[2][2]))
+    }
+
+    @MainActor
+    private func showTimeout() {
+        spinResult = SlotSpinResult(stops: [], matrix: [], wins: [], payout: 0, isWin: false)
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.75)) {
+            phase = .result(false)
+        }
+        startCountdown()
+    }
+
+    private func tapSkip() {
+        liveWaiting = false
+        _spinTask?.cancel()
+        phase = .ready
+        // Coordinator picks up the result in background, shows generic win/loss overlay
+        coordinator.startLiveBackgroundWait()
     }
 
     @MainActor
@@ -320,7 +485,8 @@ struct SlotGameView: View {
     private func cleanupTasks() {
         _spinTask?.cancel()
         _countdownTask?.cancel()
-        winLines = []
+        liveWaiting = false
+        winLines    = []
     }
 
     private func loadBalance() async {
