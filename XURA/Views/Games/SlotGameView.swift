@@ -10,13 +10,13 @@ struct SlotGameView: View {
 
     // Decorative reels — slightly slower than the spin screen
     @State private var decoLeft:   SlotReelViewModel = {
-        let vm = SlotReelViewModel(reelIndex: 0); vm.idleSpeed = 0.18; return vm
+        let vm = SlotReelViewModel(reelIndex: 0); vm.idleSpeed = 0.09; return vm
     }()
     @State private var decoCenter: SlotReelViewModel = {
-        let vm = SlotReelViewModel(reelIndex: 1); vm.idleSpeed = 0.18; return vm
+        let vm = SlotReelViewModel(reelIndex: 1); vm.idleSpeed = 0.09; return vm
     }()
     @State private var decoRight:  SlotReelViewModel = {
-        let vm = SlotReelViewModel(reelIndex: 2); vm.idleSpeed = 0.18; return vm
+        let vm = SlotReelViewModel(reelIndex: 2); vm.idleSpeed = 0.09; return vm
     }()
 
     @FocusState private var amountFocused: Bool
