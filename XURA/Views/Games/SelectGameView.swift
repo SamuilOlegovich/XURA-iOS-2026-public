@@ -62,7 +62,7 @@ struct SelectGameView: View {
 
                     gameButton(title: "SLOT MACHINE",
                                subtitle: "5 paylines, on-chain payouts",
-                               color: .xuraMagenta,
+                               color: .xuraPurple,
                                icon: { SlotMachineIcon() },
                                action: { coordinator.push(.slotGame) })
                     .offset(y: btnOffset[3] + btnNudge[3])

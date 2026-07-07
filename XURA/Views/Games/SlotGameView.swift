@@ -9,14 +9,17 @@ struct SlotGameView: View {
     @State private var rightReel  = SlotReelViewModel(reelIndex: 2)
 
     // Game state
-    @State private var phase:        SlotPhase  = .ready
-    @State private var betIdx:       Int        = 1
-    @State private var spinResult:   SlotSpinResult? = nil
-    @State private var winLines:     [(payline: SlotPayline, symbol: Int)] = []
-    @State private var countdown:    Int        = 10
-    @State private var errorMsg:     String     = ""
-    @State private var gameBalance:  Decimal?   = nil
-    @State private var liveWaiting:  Bool       = false   // LIVE: waiting for server response
+    @State private var phase:       SlotPhase = .ready
+    @State private var amountStr:   String    = ""
+    @State private var spinResult:  SlotSpinResult? = nil
+    @State private var winLines:    [(payline: SlotPayline, symbol: Int)] = []
+    @State private var countdown:   Int       = 10
+    @State private var errorMsg:    String    = ""
+    @State private var gameBalance: Decimal?  = nil
+    @State private var liveWaiting: Bool      = false
+    @State private var showPasswordConfirm    = false
+
+    @FocusState private var amountFocused: Bool
 
     @State private var _spinTask:      Task<Void, Never>?
     @State private var _countdownTask: Task<Void, Never>?
@@ -25,8 +28,13 @@ struct SlotGameView: View {
     private let cellSize = CGSize(width: 90, height: 88)
     private let reelGap:  CGFloat = 8
 
-    private let betAmounts: [Double] = [0.1, 0.5, 1.0, 2.0, 5.0]
-    private var currentBet: Double { betAmounts[betIdx] }
+    private var roundedAmount: Double { parseBetAmount(amountStr) }
+    private var validDrops: UInt64? {
+        let r = roundedAmount
+        guard r >= 0.1, r <= 100 else { return nil }
+        return UInt64(r * 1_000_000)
+    }
+    private var currentBet: Double { roundedAmount }
 
     private enum SlotPhase { case ready, stopping, result(Bool) }
     private var isReady: Bool { if case .ready = phase { return true }; return false }
@@ -84,6 +92,7 @@ struct SlotGameView: View {
                 .ignoresSafeArea()
             }
         }
+        .onTapGesture { amountFocused = false }
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
@@ -98,6 +107,19 @@ struct SlotGameView: View {
                 }
             }
         }
+        .sheet(isPresented: $showPasswordConfirm) {
+            PasswordConfirmSheet(
+                title: "CONFIRM BET",
+                message: "Enter password to place bet"
+            ) {
+                showPasswordConfirm = false
+                startSpin()
+            } onCancel: {
+                showPasswordConfirm = false
+            }
+            .presentationDetents([.height(440)])
+            .presentationDragIndicator(.visible)
+        }
         .onAppear { Task { await loadBalance() } }
         .onDisappear { cleanupTasks() }
     }
@@ -106,7 +128,17 @@ struct SlotGameView: View {
 
     private var controlsPanel: some View {
         VStack(spacing: 12) {
-            betChips
+            amountSection
+            chipRow
+
+            if !errorMsg.isEmpty {
+                Text(errorMsg)
+                    .font(.xuraMicro)
+                    .foregroundColor(.xuraError)
+                    .multilineTextAlignment(.center)
+                    .transition(.opacity)
+            }
+
             spinButton
 
             // LIVE mode — waiting for server
@@ -122,14 +154,6 @@ struct SlotGameView: View {
                 }
                 .transition(.opacity)
             }
-
-            if !errorMsg.isEmpty {
-                Text(errorMsg)
-                    .font(.xuraMicro)
-                    .foregroundColor(.xuraError)
-                    .multilineTextAlignment(.center)
-                    .transition(.opacity)
-            }
         }
         .animation(.easeInOut(duration: 0.2), value: liveWaiting)
         .animation(.easeInOut(duration: 0.2), value: errorMsg)
@@ -139,32 +163,56 @@ struct SlotGameView: View {
         ))
     }
 
-    private var betChips: some View {
+    private var amountSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("BET AMOUNT (XRP)")
                 .font(.xuraMicro).tracking(1.2)
                 .foregroundColor(.xuraTextTertiary)
-            HStack(spacing: 8) {
-                ForEach(betAmounts.indices, id: \.self) { i in
-                    let amt = betAmounts[i]
-                    let label = amt >= 1 ? String(format: "%.0f", amt) : String(amt)
-                    Button { betIdx = i } label: {
-                        Text(label)
-                            .font(.montserrat(12, weight: .semibold))
-                            .foregroundColor(.xuraTextPrimary)
-                            .frame(maxWidth: .infinity).frame(height: 34)
-                            .background(betIdx == i ? Color.xuraPurple.opacity(0.20) : Color.xuraGlassFill)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8)
-                                    .strokeBorder(betIdx == i ? Color.xuraPurple : Color.xuraGlassBorder,
-                                                  lineWidth: 0.8)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!isReady)
-                    .animation(.easeInOut(duration: 0.15), value: betIdx)
+
+            TextField("", text: $amountStr,
+                      prompt: Text("0.0").foregroundColor(.xuraTextTertiary))
+                .font(.montserrat(22, weight: .semibold))
+                .foregroundColor(.white)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.center)
+                .focused($amountFocused)
+                .padding(.horizontal, 16)
+                .frame(height: 52)
+                .xuraActionCard(border: validDrops != nil ? .xuraPurple : .xuraGlassBorder)
+                .onChange(of: amountStr) { _, new in
+                    amountStr = sanitizeBetInput(new)
+                    errorMsg  = ""
                 }
+                .disabled(!isReady)
+        }
+    }
+
+    private var chipRow: some View {
+        HStack(spacing: 8) {
+            ForEach(["0.1", "0.5", "1.0", "2.0", "5.0"], id: \.self) { chip in
+                Button {
+                    amountStr     = chip
+                    amountFocused = false
+                } label: {
+                    Text(chip)
+                        .font(.montserrat(12, weight: .semibold))
+                        .foregroundColor(.xuraTextPrimary)
+                        .frame(maxWidth: .infinity).frame(height: 34)
+                        .background(roundedAmount == Double(chip)
+                                    ? Color.xuraPurple.opacity(0.20)
+                                    : Color.xuraGlassFill)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .strokeBorder(roundedAmount == Double(chip)
+                                              ? Color.xuraPurple
+                                              : Color.xuraGlassBorder,
+                                              lineWidth: 0.8)
+                        )
+                }
+                .buttonStyle(.plain)
+                .disabled(!isReady)
+                .animation(.easeInOut(duration: 0.15), value: amountStr)
             }
         }
     }
@@ -174,21 +222,25 @@ struct SlotGameView: View {
             ZStack {
                 if case .stopping = phase {
                     ProgressView().tint(.xuraBlack)
-                } else {
-                    let betLabel = currentBet >= 1
+                } else if let _ = validDrops {
+                    let label = currentBet >= 1
                         ? String(format: "%.0f", currentBet)
-                        : String(currentBet)
-                    Text("SPIN  —  \(betLabel) XRP")
+                        : String(format: "%.1f", currentBet)
+                    Text("SPIN  —  \(label) XRP")
                         .font(.xuraCardTitle)
-                        .foregroundColor(isReady ? .xuraBlack : .xuraTextTertiary)
+                        .foregroundColor(.xuraBlack)
+                } else {
+                    Text("SPIN")
+                        .font(.xuraCardTitle)
+                        .foregroundColor(.xuraTextTertiary)
                 }
             }
             .frame(height: 56).frame(maxWidth: .infinity)
-            .background(isReady ? Color.xuraPurple : Color.xuraGlassFill)
+            .background(canSpin ? Color.xuraPurple : Color.xuraGlassFill)
             .clipShape(RoundedRectangle(cornerRadius: 20))
         }
-        .disabled(!isReady)
-        .animation(.easeInOut(duration: 0.2), value: isReady)
+        .disabled(!canSpin || !isReady)
+        .animation(.easeInOut(duration: 0.2), value: canSpin)
     }
 
     // MARK: - Result panel
@@ -255,18 +307,24 @@ struct SlotGameView: View {
     // MARK: - Spin
 
     private func tapSpin() {
-        guard isReady else { return }
-        guard canSpin   else { return }
+        guard isReady, canSpin else { return }
+        if UserPrefs.isLiveMode && UserPrefs.confirmBetGame {
+            showPasswordConfirm = true
+        } else {
+            startSpin()
+        }
+    }
+
+    private func startSpin() {
         phase    = .stopping
         winLines = []
-
         errorMsg = ""
+        amountFocused = false
         _spinTask?.cancel()
         _spinTask = Task {
             if UserPrefs.isLiveMode {
                 await spinLive()
             } else {
-                // TRIAL: deduct bet, simulate result, credit payout
                 let bet    = currentBet
                 let result = SlotReelStrip.trialSpin(betAmount: bet)
                 UserPrefs.trialBalance -= bet
@@ -337,12 +395,10 @@ struct SlotGameView: View {
 
         } catch is CancellationError {
             liveWaiting = false
-            // User skipped — coordinator handles background wait
         } catch {
             liveWaiting = false
             let msg = error.localizedDescription
             if msg.contains("Timeout") || msg.contains("timeout") {
-                // Timeout: instant stop, show timeout result
                 await snapStopAll()
                 showTimeout()
             } else {
@@ -362,7 +418,6 @@ struct SlotGameView: View {
               let text  = String(data: bytes, encoding: .utf8)?.uppercased()
         else { return nil }
 
-        // Format: SLOT:{p0},{p1},{p2}:{WIN|LOSE}
         let parts = text.components(separatedBy: ":")
         guard parts.count >= 3, parts[0] == "SLOT" else { return nil }
 
@@ -375,9 +430,7 @@ struct SlotGameView: View {
 
         let isWin  = parts[2].trimmingCharacters(in: .whitespaces) == "WIN"
         let matrix = SlotReelStrip.buildMatrix(p0: p0, p1: p1, p2: p2)
-
-        // Use local evaluation for payline display; trust server for win/loss
-        let wins = isWin ? SlotReelStrip.evaluate(matrix: matrix) : []
+        let wins   = isWin ? SlotReelStrip.evaluate(matrix: matrix) : []
 
         let meta   = event["meta"] as? [String: Any]
         let drops  = (meta?["delivered_amount"] as? String).flatMap(UInt64.init) ?? 0
@@ -389,7 +442,6 @@ struct SlotGameView: View {
 
     @MainActor
     private func snapStopAll() async {
-        // Instant stop — used on timeout / back press during LIVE
         let idleMatrix = SlotReelStrip.buildMatrix(p0: 0, p1: 0, p2: 0)
         leftReel.snapStop(newVisualOrder:
             SlotReelStrip.buildVisualOrder(top: idleMatrix[0][0], mid: idleMatrix[1][0], bot: idleMatrix[2][0]))
@@ -412,7 +464,6 @@ struct SlotGameView: View {
         liveWaiting = false
         _spinTask?.cancel()
         phase = .ready
-        // Coordinator picks up the result in background, shows generic win/loss overlay
         coordinator.startLiveBackgroundWait()
     }
 
@@ -473,13 +524,13 @@ struct SlotGameView: View {
     // MARK: - Helpers
 
     private var canSpin: Bool {
+        guard validDrops != nil else { return false }
         if UserPrefs.isLiveMode { return coordinator.wallet != nil }
         return true
     }
 
     private func handleBack() {
         if liveWaiting {
-            // Hand off to coordinator — SlotResultView will reveal when result arrives
             coordinator.startLiveBackgroundWait()
         }
         cleanupTasks()
