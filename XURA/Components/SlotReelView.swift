@@ -38,6 +38,24 @@ final class SlotReelViewModel {
         }
     }
 
+    // Starts at 3× idle speed, decelerates to idleSpeed over ~1.5 s — slot-machine pull effect
+    @MainActor
+    func startFast() {
+        guard !isSpinning else { return }
+        isSpinning = true
+        var speed: Double = 0.85
+        spinTask = Task { [weak self] in
+            guard let self else { return }
+            while self.isSpinning && !Task.isCancelled {
+                self.position += speed
+                if speed > self.idleSpeed {
+                    speed = max(self.idleSpeed, speed * 0.988)
+                }
+                try? await Task.sleep(nanoseconds: 16_666_667)
+            }
+        }
+    }
+
     // Smooth decel to nearest multiple-of-7 landing. Awaits until reel is fully stopped.
     @MainActor
     func stop(newVisualOrder: [Int]) async {

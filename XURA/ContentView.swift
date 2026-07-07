@@ -94,6 +94,8 @@ struct RootView: View {
             RouletteGameView()
         case .slotGame:
             SlotGameView()
+        case .slotSpin(let bet):
+            SlotSpinView(bet: bet)
         case .rulesColor:
             RulesColorView()
         case .rulesNumber:
