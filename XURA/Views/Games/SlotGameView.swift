@@ -8,7 +8,21 @@ struct SlotGameView: View {
     @State private var gameBalance: Decimal? = nil
     @State private var showPasswordConfirm   = false
 
+    // Decorative reels — slightly slower than the spin screen
+    @State private var decoLeft:   SlotReelViewModel = {
+        let vm = SlotReelViewModel(reelIndex: 0); vm.idleSpeed = 0.18; return vm
+    }()
+    @State private var decoCenter: SlotReelViewModel = {
+        let vm = SlotReelViewModel(reelIndex: 1); vm.idleSpeed = 0.18; return vm
+    }()
+    @State private var decoRight:  SlotReelViewModel = {
+        let vm = SlotReelViewModel(reelIndex: 2); vm.idleSpeed = 0.18; return vm
+    }()
+
     @FocusState private var amountFocused: Bool
+
+    private let reelGap:   CGFloat = 8
+    private let reelCellH: CGFloat = 88
 
     private var roundedAmount: Double { parseBetAmount(amountStr) }
     private var validDrops: UInt64? {
@@ -32,6 +46,23 @@ struct SlotGameView: View {
 
                 Spacer()
 
+                // ── Decorative spinning reels (non-interactive) ──────────
+                GeometryReader { geo in
+                    let cw = (geo.size.width - reelGap * 2) / 3
+                    HStack(spacing: reelGap) {
+                        SlotReelView(vm: decoLeft,   reelW: cw)
+                        SlotReelView(vm: decoCenter, reelW: cw)
+                        SlotReelView(vm: decoRight,  reelW: cw)
+                    }
+                    .frame(width: geo.size.width, height: reelCellH * 3)
+                }
+                .frame(height: reelCellH * 3)
+                .padding(.horizontal, 24)
+                .allowsHitTesting(false)
+
+                Spacer()
+
+                // ── Bet controls ─────────────────────────────────────────
                 VStack(spacing: 12) {
                     amountSection
                     chipRow

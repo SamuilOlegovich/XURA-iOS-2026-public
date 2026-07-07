@@ -14,7 +14,7 @@ final class SlotReelViewModel {
     private var spinTask: Task<Void, Never>?
 
     // Physics — tuned to give ~1.5 s of visible deceleration
-    let     idleSpeed:   Double = 0.28   // cells/frame at 60fps ≈ 16.8 cells/s
+    var     idleSpeed:   Double = 0.28   // cells/frame at 60fps ≈ 16.8 cells/s
     private let decelFactor: Double = 0.955
     private let minSpeed:    Double = 0.005
 
