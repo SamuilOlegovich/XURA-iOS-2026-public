@@ -120,10 +120,6 @@ struct SlotSpinView: View {
                 Text("WAITING FOR RESULT")
                     .font(.xuraMicro).tracking(1.2)
                     .foregroundColor(.xuraTextTertiary)
-            } else {
-                ProgressView()
-                    .tint(.xuraPurple)
-                    .scaleEffect(1.3)
             }
 
             Button { tapSkip() } label: {
