@@ -1,0 +1,272 @@
+import SwiftUI
+
+// MARK: - ViewModel
+
+@Observable
+final class SlotReelViewModel {
+
+    // Published to SwiftUI
+    var visualOrder: [Int]          // 7 symbols; index 1 = mid (target stop position)
+    var position:    Double = 0     // continuous; Int(position) % 7 = top-slot index
+    var highlightMid = false
+
+    private(set) var isSpinning = false
+    private var spinTask: Task<Void, Never>?
+
+    // Physics — tuned to give ~1.5 s of visible deceleration
+    let     idleSpeed:   Double = 0.28   // cells/frame at 60fps ≈ 16.8 cells/s
+    private let decelFactor: Double = 0.955
+    private let minSpeed:    Double = 0.005
+
+    init(reelIndex: Int) {
+        let orders = [SlotReelStrip.idleLeft, SlotReelStrip.idleCenter, SlotReelStrip.idleRight]
+        visualOrder = orders[reelIndex]
+    }
+
+    // MARK: - Controls
+
+    @MainActor
+    func startSpin() {
+        guard !isSpinning else { return }
+        isSpinning = true
+        spinTask = Task { [weak self] in
+            guard let self else { return }
+            while self.isSpinning && !Task.isCancelled {
+                self.position += self.idleSpeed
+                try? await Task.sleep(nanoseconds: 16_666_667)
+            }
+        }
+    }
+
+    // Smooth decel to nearest multiple-of-7 landing. Awaits until reel is fully stopped.
+    @MainActor
+    func stop(newVisualOrder: [Int]) async {
+        isSpinning = false
+        spinTask?.cancel()
+        spinTask = nil
+
+        visualOrder = newVisualOrder
+
+        // Natural stop = position + (idleSpeed − minSpeed) / (1 − decelFactor)
+        let naturalDist = (idleSpeed - minSpeed) / (1.0 - decelFactor)
+        let naturalStop = position + naturalDist
+
+        // Nearest multiple of 7 to naturalStop; must be forward from current position
+        let k = (naturalStop / 7.0).rounded()
+        var target = k * 7.0
+        if target <= position { target += 7.0 }
+
+        // Calibrate speed0 so the geometric series sums exactly to `target − position`
+        let needed = target - position
+        let speed0 = needed * (1.0 - decelFactor) + minSpeed
+
+        var speed = speed0
+        while speed > minSpeed {
+            position += speed
+            speed    *= decelFactor
+            try? await Task.sleep(nanoseconds: 16_666_667)
+        }
+
+        // Sub-cell snap (overshoot < 0.1 cells → barely visible)
+        position = (position / 7.0).rounded() * 7.0
+    }
+
+    // Instant stop — for timeout / onResume recovery
+    @MainActor
+    func snapStop(newVisualOrder: [Int]) {
+        isSpinning = false
+        spinTask?.cancel()
+        spinTask = nil
+        visualOrder = newVisualOrder
+        position = (position / 7.0).rounded() * 7.0
+    }
+
+    @MainActor
+    func cancelSpin() {
+        isSpinning = false
+        spinTask?.cancel()
+        spinTask = nil
+    }
+
+    @MainActor
+    func setHighlightMiddle(_ on: Bool) {
+        withAnimation(.easeInOut(duration: 0.3)) { highlightMid = on }
+    }
+}
+
+// MARK: - View
+
+struct SlotReelView: View {
+    let vm: SlotReelViewModel
+
+    private let cellH: CGFloat = 88
+    private let reelW: CGFloat = 90
+    private let bg = Color(red: 0.06, green: 0.03, blue: 0.12)
+
+    var body: some View {
+        ZStack {
+            bg
+            cellsLayer
+            fadeOverlay
+            if vm.highlightMid { midHighlight }
+            dividers
+        }
+        .frame(width: reelW, height: cellH * 3)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(borderOverlay)
+        .shadow(
+            color: vm.highlightMid ? Color.xuraGold.opacity(0.32) : .clear,
+            radius: 16
+        )
+        .animation(.easeInOut(duration: 0.3), value: vm.highlightMid)
+        .onAppear   { vm.startSpin() }
+        .onDisappear { vm.cancelSpin() }
+    }
+
+    // MARK: - Cells
+
+    private var cellsLayer: some View {
+        let topIdx = Int(vm.position) % 7
+        let frac   = vm.position - Double(Int(vm.position))
+
+        return ZStack(alignment: .topLeading) {
+            // Render slots −1 … 3: slot 0 = top, 1 = mid, 2 = bot; −1 and 3 are partial entries
+            ForEach(-1...3, id: \.self) { slot in
+                let vi  = ((topIdx + slot) % 7 + 7) % 7
+                let sym = SlotSymbol(rawValue: vm.visualOrder[vi]) ?? .xrp
+                let y   = CGFloat(slot) * cellH - CGFloat(frac) * cellH
+                cellView(sym: sym, isMid: slot == 1)
+                    .frame(width: reelW, height: cellH)
+                    .offset(y: y)
+            }
+        }
+        .frame(width: reelW, height: cellH * 3, alignment: .topLeading)
+        .clipped()
+    }
+
+    @ViewBuilder
+    private func cellView(sym: SlotSymbol, isMid: Bool) -> some View {
+        let alpha:    Double  = isMid ? 1.0 : 0.35
+        let iconSize: CGFloat = isMid ? 30  : 19
+
+        VStack(spacing: 3) {
+            Image(systemName: sym.icon)
+                .font(.system(size: iconSize, weight: .bold))
+                .foregroundStyle(sym.color)
+                .shadow(
+                    color: (isMid && vm.highlightMid) ? sym.color.opacity(0.9) : .clear,
+                    radius: 10
+                )
+            if isMid {
+                Text(sym.label)
+                    .font(.montserrat(8, weight: .bold))
+                    .tracking(0.7)
+                    .foregroundStyle(sym.color.opacity(0.80))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .opacity(alpha)
+    }
+
+    // MARK: - Overlays
+
+    // Top and bottom fades give the "drum depth" illusion
+    private var fadeOverlay: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [bg, .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: cellH * 0.58)
+            Spacer()
+            LinearGradient(colors: [.clear, bg], startPoint: .top, endPoint: .bottom)
+                .frame(height: cellH * 0.58)
+        }
+        .frame(height: cellH * 3)
+        .allowsHitTesting(false)
+    }
+
+    // Gold wash behind the winning middle cell
+    private var midHighlight: some View {
+        Color.xuraGold.opacity(0.07)
+            .frame(width: reelW, height: cellH)
+            .allowsHitTesting(false)
+    }
+
+    // Thin horizontal lines separating the three visible cells
+    private var dividers: some View {
+        VStack(spacing: 0) {
+            Spacer().frame(height: cellH)
+            Color.xuraGlassBorder.opacity(0.45).frame(height: 0.5)
+            Spacer().frame(height: cellH - 0.5)
+            Color.xuraGlassBorder.opacity(0.45).frame(height: 0.5)
+            Spacer()
+        }
+        .frame(height: cellH * 3)
+        .allowsHitTesting(false)
+    }
+
+    private var borderOverlay: some View {
+        RoundedRectangle(cornerRadius: 14)
+            .strokeBorder(
+                vm.highlightMid ? Color.xuraGold.opacity(0.65) : Color.xuraGlassBorder,
+                lineWidth: vm.highlightMid ? 1.5 : 1
+            )
+    }
+}
+
+// MARK: - Preview
+
+#Preview {
+    struct PreviewWrapper: View {
+        @State private var left   = SlotReelViewModel(reelIndex: 0)
+        @State private var center = SlotReelViewModel(reelIndex: 1)
+        @State private var right  = SlotReelViewModel(reelIndex: 2)
+        @State private var stopped = false
+
+        var body: some View {
+            ZStack {
+                Color(red: 0.04, green: 0.02, blue: 0.08).ignoresSafeArea()
+
+                VStack(spacing: 32) {
+                    HStack(spacing: 8) {
+                        SlotReelView(vm: left)
+                        SlotReelView(vm: center)
+                        SlotReelView(vm: right)
+                    }
+
+                    Button(stopped ? "SPIN" : "STOP") {
+                        if stopped {
+                            stopped = false
+                            Task { @MainActor in
+                                left.startSpin()
+                                center.startSpin()
+                                right.startSpin()
+                            }
+                        } else {
+                            stopped = true
+                            Task { @MainActor in
+                                let order0 = SlotReelStrip.buildVisualOrder(top: 5, mid: 0, bot: 2)
+                                let order1 = SlotReelStrip.buildVisualOrder(top: 3, mid: 0, bot: 1)
+                                let order2 = SlotReelStrip.buildVisualOrder(top: 1, mid: 0, bot: 4)
+                                await left.stop(newVisualOrder: order0)
+                                try? await Task.sleep(for: .milliseconds(400))
+                                await center.stop(newVisualOrder: order1)
+                                try? await Task.sleep(for: .milliseconds(400))
+                                await right.stop(newVisualOrder: order2)
+                                try? await Task.sleep(for: .milliseconds(200))
+                                left.setHighlightMiddle(true)
+                                center.setHighlightMiddle(true)
+                                right.setHighlightMiddle(true)
+                            }
+                        }
+                    }
+                    .font(.montserrat(14, weight: .bold))
+                    .foregroundStyle(Color.xuraGold)
+                    .padding(.horizontal, 32)
+                    .frame(height: 52)
+                    .background(Color.xuraGold.opacity(0.12))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
+            }
+        }
+    }
+    return PreviewWrapper()
+}
