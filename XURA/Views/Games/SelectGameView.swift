@@ -61,7 +61,7 @@ struct SelectGameView: View {
                     .opacity(btnOpacity[2])
 
                     gameButton(title: "SLOT MACHINE",
-                               subtitle: "One-armed bandit — coming soon",
+                               subtitle: "5 paylines, on-chain payouts",
                                color: .xuraMagenta,
                                icon: { SlotMachineIcon() },
                                action: { coordinator.push(.slotGame) })
