@@ -46,9 +46,17 @@ struct RootView: View {
                         if let result = coordinator.pendingGameResult {
                             GameResultOverlay(result: result)
                                 .environment(coordinator)
+                                .zIndex(1)
+                        }
+                        if coordinator.pendingSlotResult != nil {
+                            SlotResultView()
+                                .environment(coordinator)
+                                .zIndex(2)
+                                .transition(.opacity)
                         }
                     }
                     .animation(.easeInOut(duration: 0.35), value: coordinator.pendingGameResult)
+                    .animation(.easeInOut(duration: 0.35), value: coordinator.pendingSlotResult)
                 }
             }
         }

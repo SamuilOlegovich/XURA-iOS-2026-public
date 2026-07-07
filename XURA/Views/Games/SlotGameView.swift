@@ -478,6 +478,10 @@ struct SlotGameView: View {
     }
 
     private func handleBack() {
+        if liveWaiting {
+            // Hand off to coordinator — SlotResultView will reveal when result arrives
+            coordinator.startLiveBackgroundWait()
+        }
         cleanupTasks()
         coordinator.pop()
     }
