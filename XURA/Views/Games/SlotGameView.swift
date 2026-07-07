@@ -92,7 +92,7 @@ struct SlotGameView: View {
                 }
             }
             ToolbarItem(placement: .principal) {
-                HStack(spacing: 6) {
+                VStack(spacing: 2) {
                     Text("SLOT MACHINE").font(.xuraCardTitle).foregroundColor(.xuraTextPrimary)
                     modeBadge
                 }
