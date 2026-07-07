@@ -411,23 +411,26 @@ struct SlotSpinView: View {
         _spinTask?.cancel()
 
         if !UserPrefs.isLiveMode {
-            // TRIAL: result already computed — snap-stop reels and show it immediately
-            guard let result = trialResult else { cleanup(); coordinator.pop(); return }
-            let m  = result.matrix
-            let o0 = SlotReelStrip.buildVisualOrder(top: m[0][0], mid: m[1][0], bot: m[2][0])
-            let o1 = SlotReelStrip.buildVisualOrder(top: m[0][1], mid: m[1][1], bot: m[2][1])
-            let o2 = SlotReelStrip.buildVisualOrder(top: m[0][2], mid: m[1][2], bot: m[2][2])
-            leftReel.snapStop(newVisualOrder: o0)
-            centerReel.snapStop(newVisualOrder: o1)
-            rightReel.snapStop(newVisualOrder: o2)
-            showResult(result)
+            // TRIAL: same UX as LIVE — leave immediately, result arrives later via overlay
+            if let result = trialResult {
+                let pending = PendingSlotResult(
+                    stops:  result.stops,
+                    isWin:  result.isWin,
+                    payout: result.payout
+                )
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(2))
+                    coordinator.pendingSlotResult = pending
+                }
+            }
         } else {
-            // LIVE: hand off to coordinator — SlotResultView reveals when response arrives
+            // LIVE: hand off to coordinator — SlotResultView reveals when server responds
             liveWaiting = false
             coordinator.startLiveBackgroundWait()
-            cleanup()
-            coordinator.pop()
         }
+
+        cleanup()
+        coordinator.pop()
     }
 
     private func handleBack() {
