@@ -32,7 +32,7 @@ struct SlotSpinView: View {
             Color.xuraBlack.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                Spacer().frame(height: 8)
+                Spacer().frame(height: 54)
 
                 // ── Reel grid (matches controls padding = 24) ───────────────
                 GeometryReader { geo in

@@ -43,8 +43,7 @@ struct SlotGameView: View {
             VStack(spacing: 0) {
                 GameBalanceBadge(balance: gameBalance, accent: .xuraPurple)
                     .padding(.top, 8)
-
-                Spacer()
+                    .padding(.bottom, 16)
 
                 // ── Decorative spinning reels (non-interactive) ──────────
                 GeometryReader { geo in
