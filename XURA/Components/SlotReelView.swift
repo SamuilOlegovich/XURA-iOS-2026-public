@@ -230,6 +230,112 @@ struct SlotReelView: View {
     }
 }
 
+// MARK: - Decorative reel (TimelineView — frame-perfect, no Task loop)
+
+/// Purely visual spinning reel for the bet screen.
+/// Uses TimelineView so it's synchronized with the display and never jerky.
+struct DecorativeSlotReelView: View {
+    let reelIndex:   Int
+    let speed:       Double   // cells per second
+    let startOffset: Double   // initial phase in the 7-cell cycle
+    var reelW:       CGFloat  = 90
+
+    private let cellH:     CGFloat = 88
+    private let startDate: Date    = Date()
+    private let bg = Color(red: 0.06, green: 0.03, blue: 0.12)
+
+    private var visualOrder: [Int] {
+        switch reelIndex {
+        case 0:  return SlotReelStrip.idleLeft
+        case 1:  return SlotReelStrip.idleCenter
+        default: return SlotReelStrip.idleRight
+        }
+    }
+
+    var body: some View {
+        TimelineView(.animation) { ctx in
+            let pos = position(at: ctx.date)
+            ZStack {
+                bg
+                cellsLayer(pos: pos)
+                fadeOverlay
+                dividers
+            }
+            .frame(width: reelW, height: cellH * 3)
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14)
+                    .strokeBorder(Color.xuraGlassBorder, lineWidth: 1)
+            )
+        }
+    }
+
+    private func position(at date: Date) -> Double {
+        let raw = speed * date.timeIntervalSince(startDate) + startOffset
+        return raw.truncatingRemainder(dividingBy: 7.0)
+    }
+
+    private func cellsLayer(pos: Double) -> some View {
+        let topIdx = Int(pos) % 7
+        let frac   = pos - Double(Int(pos))
+        return ZStack(alignment: .topLeading) {
+            ForEach(-1...3, id: \.self) { slot in
+                let vi  = ((topIdx + slot) % 7 + 7) % 7
+                let sym = SlotSymbol(rawValue: visualOrder[vi]) ?? .xrp
+                let y   = CGFloat(slot) * cellH - CGFloat(frac) * cellH
+                cellView(sym: sym, isMid: slot == 1)
+                    .frame(width: reelW, height: cellH)
+                    .offset(y: y)
+            }
+        }
+        .frame(width: reelW, height: cellH * 3, alignment: .topLeading)
+        .clipped()
+    }
+
+    @ViewBuilder
+    private func cellView(sym: SlotSymbol, isMid: Bool) -> some View {
+        let alpha:    Double  = isMid ? 1.0 : 0.35
+        let iconSize: CGFloat = isMid ? 30  : 19
+        VStack(spacing: 3) {
+            Image(systemName: sym.icon)
+                .font(.system(size: iconSize, weight: .bold))
+                .foregroundStyle(sym.color)
+            if isMid {
+                Text(sym.label)
+                    .font(.montserrat(8, weight: .bold))
+                    .tracking(0.7)
+                    .foregroundStyle(sym.color.opacity(0.80))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .opacity(alpha)
+    }
+
+    private var fadeOverlay: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [bg, .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: cellH * 0.58)
+            Spacer()
+            LinearGradient(colors: [.clear, bg], startPoint: .top, endPoint: .bottom)
+                .frame(height: cellH * 0.58)
+        }
+        .frame(height: cellH * 3)
+        .allowsHitTesting(false)
+    }
+
+    private var dividers: some View {
+        VStack(spacing: 0) {
+            Spacer().frame(height: cellH)
+            Color.xuraGlassBorder.opacity(0.45).frame(height: 0.5)
+            Spacer().frame(height: cellH - 0.5)
+            Color.xuraGlassBorder.opacity(0.45).frame(height: 0.5)
+            Spacer()
+        }
+        .frame(height: cellH * 3)
+        .allowsHitTesting(false)
+    }
+}
+
 // MARK: - Preview
 
 #Preview {

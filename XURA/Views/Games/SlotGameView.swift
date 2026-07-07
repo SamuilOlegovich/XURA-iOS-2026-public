@@ -8,16 +8,13 @@ struct SlotGameView: View {
     @State private var gameBalance: Decimal? = nil
     @State private var showPasswordConfirm   = false
 
-    // Decorative reels — slightly slower than the spin screen
-    @State private var decoLeft:   SlotReelViewModel = {
-        let vm = SlotReelViewModel(reelIndex: 0); vm.idleSpeed = 0.09; return vm
-    }()
-    @State private var decoCenter: SlotReelViewModel = {
-        let vm = SlotReelViewModel(reelIndex: 1); vm.idleSpeed = 0.09; return vm
-    }()
-    @State private var decoRight:  SlotReelViewModel = {
-        let vm = SlotReelViewModel(reelIndex: 2); vm.idleSpeed = 0.09; return vm
-    }()
+    // Decorative reel params: (speed cells/s, start phase)
+    // Different speeds + offsets so each reel looks independent
+    private let decoParams: [(speed: Double, offset: Double)] = [
+        (2.6, 0.0),   // left  — medium
+        (2.0, 2.5),   // center — slowest
+        (3.1, 4.8),   // right  — fastest
+    ]
 
     @FocusState private var amountFocused: Bool
 
@@ -49,9 +46,14 @@ struct SlotGameView: View {
                 GeometryReader { geo in
                     let cw = (geo.size.width - reelGap * 2) / 3
                     HStack(spacing: reelGap) {
-                        SlotReelView(vm: decoLeft,   reelW: cw)
-                        SlotReelView(vm: decoCenter, reelW: cw)
-                        SlotReelView(vm: decoRight,  reelW: cw)
+                        ForEach(0..<3, id: \.self) { i in
+                            DecorativeSlotReelView(
+                                reelIndex:   i,
+                                speed:       decoParams[i].speed,
+                                startOffset: decoParams[i].offset,
+                                reelW:       cw
+                            )
+                        }
                     }
                     .frame(width: geo.size.width, height: reelCellH * 3)
                 }
