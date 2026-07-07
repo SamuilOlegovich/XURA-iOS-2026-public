@@ -37,6 +37,7 @@ enum AppRoute: Hashable {
     case rulesColor
     case rulesNumber
     case rulesRoulette
+    case rulesSlot
 
     // Referral
     case referral

@@ -102,6 +102,8 @@ struct RootView: View {
             RulesNumberView()
         case .rulesRoulette:
             RulesRouletteView()
+        case .rulesSlot:
+            RulesSlotView()
         case .changePassword:
             ChangePasswordView()
         case .selectLanguage:

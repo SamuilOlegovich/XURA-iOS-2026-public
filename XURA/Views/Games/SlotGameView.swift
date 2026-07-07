@@ -91,6 +91,11 @@ struct SlotGameView: View {
                     modeBadge
                 }
             }
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button { coordinator.push(.rulesSlot) } label: {
+                    Image(systemName: "questionmark.circle").foregroundColor(.xuraPurple)
+                }
+            }
         }
         .sheet(isPresented: $showPasswordConfirm) {
             PasswordConfirmSheet(
