@@ -17,9 +17,11 @@ struct SettingsView: View {
     @State private var isMainnet          = UserPrefs.isMainnet
     @State private var confirmSendWallet  = UserPrefs.confirmSendWallet
     @State private var confirmBetGame     = UserPrefs.confirmBetGame
+    @State private var resultCountdown    = UserPrefs.resultCountdown
 
-    private let lockOptions = [30, 60, 120, 300, 900]
-    private let betOptions  = [60, 120, 180, 300]
+    private let lockOptions            = [30, 60, 120, 300, 900]
+    private let betOptions             = [60, 120, 180, 300]
+    private let resultCountdownOptions = [5, 10, 15, 30]
 
     var body: some View {
         ZStack {
@@ -128,6 +130,14 @@ struct SettingsView: View {
                                   options: betOptions, value: $betTimeout,
                                   label: { timeLabel($0) })
                             .onChange(of: betTimeout) { _, v in UserPrefs.betTimeout = v }
+
+                        cardDivider
+
+                        pickerRow(title: "RESULT COUNTDOWN",
+                                  icon: "clock.arrow.circlepath", color: .xuraPink,
+                                  options: resultCountdownOptions, value: $resultCountdown,
+                                  label: { timeLabel($0) })
+                            .onChange(of: resultCountdown) { _, v in UserPrefs.resultCountdown = v }
 
                         cardDivider
 

@@ -39,7 +39,8 @@ struct SelectGameView: View {
                     gameButton(title: "GUESS THE COLOR",
                                subtitle: "Red or Black?",
                                color: .xuraPink,
-                               icon: { ColorGuessIcon() },
+                               glowDelay: 0.00,
+                               icon: ColorGuessIcon(),
                                action: { coordinator.push(.colorGame) })
                     .offset(y: btnOffset[0] + btnNudge[0])
                     .opacity(btnOpacity[0])
@@ -47,7 +48,8 @@ struct SelectGameView: View {
                     gameButton(title: "GUESS THE NUMBER",
                                subtitle: "Pick a number 1–36",
                                color: .xuraCyan,
-                               icon: { NumberGuessIcon() },
+                               glowDelay: 0.55,
+                               icon: NumberGuessIcon(),
                                action: { coordinator.push(.numberGame) })
                     .offset(y: btnOffset[1] + btnNudge[1])
                     .opacity(btnOpacity[1])
@@ -55,7 +57,8 @@ struct SelectGameView: View {
                     gameButton(title: "ROULETTE",
                                subtitle: "Bet on numbers, colors & more",
                                color: .xuraGold,
-                               icon: { RouletteWheelIcon() },
+                               glowDelay: 1.10,
+                               icon: RouletteWheelIcon(),
                                action: { coordinator.push(.rouletteGame) })
                     .offset(y: btnOffset[2] + btnNudge[2])
                     .opacity(btnOpacity[2])
@@ -63,7 +66,8 @@ struct SelectGameView: View {
                     gameButton(title: "SLOT MACHINE",
                                subtitle: "5 paylines, on-chain payouts",
                                color: .xuraPurple,
-                               icon: { SlotMachineIcon() },
+                               glowDelay: 1.65,
+                               icon: SlotMachineIcon(),
                                action: { coordinator.push(.slotGame) })
                     .offset(y: btnOffset[3] + btnNudge[3])
                     .opacity(btnOpacity[3])
@@ -87,7 +91,8 @@ struct SelectGameView: View {
 
     private func gameButton<Icon: View>(
         title: String, subtitle: String, color: Color,
-        @ViewBuilder icon: () -> Icon,
+        glowDelay: Double = 0,
+        icon: Icon,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -101,7 +106,7 @@ struct SelectGameView: View {
                         .foregroundColor(.xuraTextTertiary)
                 }
                 Spacer()
-                icon()
+                PulsingIconBox(color: color, glowDelay: glowDelay, icon: icon)
             }
             .padding(.horizontal, 16)
             .frame(height: 84)
@@ -109,6 +114,33 @@ struct SelectGameView: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 24)
+    }
+
+    // MARK: - Pulsing icon wrapper
+
+    private struct PulsingIconBox<Icon: View>: View {
+        let color: Color
+        let glowDelay: Double
+        let icon: Icon
+
+        @State private var pulsing = false
+
+        var body: some View {
+            icon
+                .shadow(color: color.opacity(pulsing ? 0.75 : 0.20), radius: pulsing ? 24 : 8)
+                .scaleEffect(pulsing ? 1.08 : 0.96)
+                .onAppear {
+                    guard UserPrefs.animationsEnabled else {
+                        pulsing = true
+                        return
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + glowDelay) {
+                        withAnimation(.easeInOut(duration: 2.0).repeatForever(autoreverses: true)) {
+                            pulsing = true
+                        }
+                    }
+                }
+        }
     }
 
     // MARK: - Mode badge

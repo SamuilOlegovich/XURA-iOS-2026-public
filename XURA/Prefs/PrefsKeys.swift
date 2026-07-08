@@ -23,4 +23,5 @@ enum PrefsKeys {
     static let customGameServer    = "xura_custom_game_server"
     static let confirmSendWallet   = "xura_confirm_send_wallet"
     static let confirmBetGame      = "xura_confirm_bet_game"
+    static let resultCountdown     = "xura_result_countdown"
 }

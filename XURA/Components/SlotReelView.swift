@@ -122,22 +122,25 @@ struct SlotReelView: View {
     private let bg = Color(red: 0.06, green: 0.03, blue: 0.12)
 
     var body: some View {
-        ZStack {
-            bg
-            cellsLayer
-            fadeOverlay
-            if vm.highlightMid { midHighlight }
-            dividers
+        // TimelineView forces a re-render at every display frame (vsync-locked),
+        // giving frame-perfect smoothness regardless of @Observable update timing.
+        TimelineView(.animation) { _ in
+            ZStack {
+                bg
+                cellsLayer
+                fadeOverlay
+                if vm.highlightMid { midHighlight }
+                dividers
+            }
+            .frame(width: reelW, height: cellH * 3)
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .overlay(borderOverlay)
+            .shadow(
+                color: vm.highlightMid ? Color.xuraGold.opacity(0.32) : .clear,
+                radius: 16
+            )
+            .animation(.easeInOut(duration: 0.3), value: vm.highlightMid)
         }
-        .frame(width: reelW, height: cellH * 3)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(borderOverlay)
-        .shadow(
-            color: vm.highlightMid ? Color.xuraGold.opacity(0.32) : .clear,
-            radius: 16
-        )
-        .animation(.easeInOut(duration: 0.3), value: vm.highlightMid)
-        .onAppear   { vm.startSpin() }
         .onDisappear { vm.cancelSpin() }
     }
 
@@ -146,44 +149,52 @@ struct SlotReelView: View {
     private var cellsLayer: some View {
         let topIdx = Int(vm.position) % 7
         let frac   = vm.position - Double(Int(vm.position))
+        let visibleCentre = cellH * 1.5   // y-centre of the 3-row visible area
 
         return ZStack(alignment: .topLeading) {
-            // Render slots −1 … 3: slot 0 = top, 1 = mid, 2 = bot; −1 and 3 are partial entries
             ForEach(-1...3, id: \.self) { slot in
                 let vi  = ((topIdx + slot) % 7 + 7) % 7
                 let sym = SlotSymbol(rawValue: vm.visualOrder[vi]) ?? .xrp
                 let y   = CGFloat(slot) * cellH - CGFloat(frac) * cellH
-                cellView(sym: sym, isMid: slot == 1)
-                    .frame(width: reelW, height: cellH)
-                    .offset(y: y)
+                let isMid = slot == 1
+
+                // Distance-based size/opacity: 1.0 when centred, 0.0 at ±1 cell away
+                let cellCentre = y + cellH * 0.5
+                let dist = abs(cellCentre - visibleCentre)
+                let t    = max(0.0, 1.0 - Double(dist / cellH))
+
+                ZStack {
+                    if vm.highlightMid {
+                        // WIN: all cells visible; mid gets label + glow; top/bot at 0.60 opacity
+                        VStack(spacing: 3) {
+                            Image(systemName: sym.icon)
+                                .font(.system(size: isMid ? 30 : 22, weight: .bold))
+                                .foregroundStyle(sym.color)
+                                .shadow(color: isMid ? sym.color.opacity(0.9) : .clear, radius: 10)
+                            if isMid {
+                                Text(sym.label)
+                                    .font(.montserrat(8, weight: .bold))
+                                    .tracking(0.7)
+                                    .foregroundStyle(sym.color.opacity(0.80))
+                            }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .opacity(isMid ? 1.0 : 0.60)
+                    } else {
+                        // Spinning / decelerating / stopped (no highlight):
+                        // smoothly scale icon size and opacity toward whichever cell is centred
+                        Image(systemName: sym.icon)
+                            .font(.system(size: CGFloat(16.0 + t * 14.0), weight: .bold))
+                            .foregroundStyle(sym.color.opacity(0.25 + t * 0.75))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                }
+                .frame(width: reelW, height: cellH)
+                .offset(y: y)
             }
         }
         .frame(width: reelW, height: cellH * 3, alignment: .topLeading)
         .clipped()
-    }
-
-    @ViewBuilder
-    private func cellView(sym: SlotSymbol, isMid: Bool) -> some View {
-        let alpha:    Double  = isMid ? 1.0 : 0.35
-        let iconSize: CGFloat = isMid ? 30  : 19
-
-        VStack(spacing: 3) {
-            Image(systemName: sym.icon)
-                .font(.system(size: iconSize, weight: .bold))
-                .foregroundStyle(sym.color)
-                .shadow(
-                    color: (isMid && vm.highlightMid) ? sym.color.opacity(0.9) : .clear,
-                    radius: 10
-                )
-            if isMid {
-                Text(sym.label)
-                    .font(.montserrat(8, weight: .bold))
-                    .tracking(0.7)
-                    .foregroundStyle(sym.color.opacity(0.80))
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .opacity(alpha)
     }
 
     // MARK: - Overlays
@@ -233,16 +244,20 @@ struct SlotReelView: View {
 // MARK: - Decorative reel (TimelineView — frame-perfect, no Task loop)
 
 /// Purely visual spinning reel for the bet screen.
-/// Uses TimelineView so it's synchronized with the display and never jerky.
+/// Uses TimelineView (frame-perfect) + @State startDate (survives parent re-renders).
+/// Icon size and opacity scale smoothly based on distance from the visible centre,
+/// so the brightest/largest symbol is always the one physically in the middle.
 struct DecorativeSlotReelView: View {
     let reelIndex:   Int
     let speed:       Double   // cells per second
     let startOffset: Double   // initial phase in the 7-cell cycle
     var reelW:       CGFloat  = 90
 
-    private let cellH:     CGFloat = 88
-    private let startDate: Date    = Date()
+    private let cellH: CGFloat = 88
     private let bg = Color(red: 0.06, green: 0.03, blue: 0.12)
+
+    // @State so this Date is initialised once and survives every parent re-render
+    @State private var startDate: Date = Date()
 
     private var visualOrder: [Int] {
         switch reelIndex {
@@ -278,37 +293,31 @@ struct DecorativeSlotReelView: View {
     private func cellsLayer(pos: Double) -> some View {
         let topIdx = Int(pos) % 7
         let frac   = pos - Double(Int(pos))
+        let visibleCentre = cellH * 1.5   // y-coordinate of the visible midpoint
+
         return ZStack(alignment: .topLeading) {
             ForEach(-1...3, id: \.self) { slot in
                 let vi  = ((topIdx + slot) % 7 + 7) % 7
                 let sym = SlotSymbol(rawValue: visualOrder[vi]) ?? .xrp
                 let y   = CGFloat(slot) * cellH - CGFloat(frac) * cellH
-                cellView(sym: sym, isMid: slot == 1)
+
+                // Proximity to the visible centre: 1.0 = exactly centred, 0.0 = ≥1 cell away
+                let cellCentre = y + cellH * 0.5
+                let dist = abs(cellCentre - visibleCentre)
+                let t    = max(0.0, 1.0 - Double(dist / cellH))
+
+                let alpha    = 0.25 + t * 0.75          // 0.25 … 1.0
+                let iconSize = CGFloat(16.0 + t * 14.0) // 16 … 30 pt
+
+                Image(systemName: sym.icon)
+                    .font(.system(size: iconSize, weight: .bold))
+                    .foregroundStyle(sym.color.opacity(alpha))
                     .frame(width: reelW, height: cellH)
                     .offset(y: y)
             }
         }
         .frame(width: reelW, height: cellH * 3, alignment: .topLeading)
         .clipped()
-    }
-
-    @ViewBuilder
-    private func cellView(sym: SlotSymbol, isMid: Bool) -> some View {
-        let alpha:    Double  = isMid ? 1.0 : 0.35
-        let iconSize: CGFloat = isMid ? 30  : 19
-        VStack(spacing: 3) {
-            Image(systemName: sym.icon)
-                .font(.system(size: iconSize, weight: .bold))
-                .foregroundStyle(sym.color)
-            if isMid {
-                Text(sym.label)
-                    .font(.montserrat(8, weight: .bold))
-                    .tracking(0.7)
-                    .foregroundStyle(sym.color.opacity(0.80))
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .opacity(alpha)
     }
 
     private var fadeOverlay: some View {
@@ -354,6 +363,11 @@ struct DecorativeSlotReelView: View {
                         SlotReelView(vm: left)
                         SlotReelView(vm: center)
                         SlotReelView(vm: right)
+                    }
+                    .onAppear {
+                        left.startSpin()
+                        center.startSpin()
+                        right.startSpin()
                     }
 
                     Button(stopped ? "SPIN" : "STOP") {

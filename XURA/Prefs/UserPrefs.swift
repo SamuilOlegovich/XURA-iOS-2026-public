@@ -112,6 +112,12 @@ struct UserPrefs {
         set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.confirmSendWallet) }
     }
 
+    // seconds: 5, 10, 15, 30 — how long before auto-return on result screens
+    static var resultCountdown: Int {
+        get { let v = UserDefaults.standard.integer(forKey: PrefsKeys.resultCountdown); return v == 0 ? 10 : v }
+        set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.resultCountdown) }
+    }
+
     static var confirmBetGame: Bool {
         get { UserDefaults.standard.object(forKey: PrefsKeys.confirmBetGame) == nil
               ? false

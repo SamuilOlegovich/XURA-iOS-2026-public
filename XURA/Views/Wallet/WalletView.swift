@@ -35,9 +35,10 @@ struct WalletView: View {
                         XuraCardButton(
                             title: "SEND",
                             subtitle: "Send XRP payment",
-                            systemIcon: "arrow.up.right.circle.fill",
+                            systemIcon: "paperplane.fill",
                             color: .xuraPink,
-                            glowDelay: 0
+                            glowDelay: 0,
+                            iconSize: 28
                         ) { coordinator.push(.sendPayment) }
                         .offset(y: btnOffset[0])
                         .opacity(btnOpacity[0])
@@ -47,7 +48,8 @@ struct WalletView: View {
                             subtitle: "Show your QR code",
                             systemIcon: "qrcode.viewfinder",
                             color: .xuraCyan,
-                            glowDelay: 0.63
+                            glowDelay: 0.63,
+                            iconSize: 28
                         ) { coordinator.push(.receivePayment) }
                         .offset(y: btnOffset[1])
                         .opacity(btnOpacity[1])
@@ -57,7 +59,8 @@ struct WalletView: View {
                             subtitle: "Transaction history",
                             systemIcon: "clock.arrow.circlepath",
                             color: .xuraGold,
-                            glowDelay: 1.26
+                            glowDelay: 1.26,
+                            iconSize: 28
                         ) { coordinator.push(.transactionHistory) }
                         .offset(y: btnOffset[2])
                         .opacity(btnOpacity[2])

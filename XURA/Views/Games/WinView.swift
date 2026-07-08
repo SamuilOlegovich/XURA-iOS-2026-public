@@ -4,59 +4,44 @@ import SwiftUI
 
 struct ConfettiView: View {
     private struct Flake {
-        let xFrac:  CGFloat   // горизонтальная позиция 0…1
-        let speed:  CGFloat   // скорость падения пикс/с
-        let drift:  CGFloat   // горизонтальный дрейф пикс/с
+        let xFrac:  CGFloat
+        let speed:  CGFloat
+        let drift:  CGFloat
         let size:   CGFloat
-        let rot0:   Double    // начальный угол °
-        let rotV:   Double    // скорость вращения °/с
+        let rot0:   Double
+        let rotV:   Double
         let color:  Color
-        let delay:  Double    // задержка появления с
-        let isRect: Bool      // прямоугольник или кружок
+        let delay:  Double
+        let isRect: Bool
     }
 
-    @State private var t0 = Date.now
-    private let flakes: [Flake]
+    private static let palette: [Color] = [
+        Color(red: 1.00, green: 0.84, blue: 0.28),
+        Color(red: 1.00, green: 0.28, blue: 0.35),
+        Color(red: 0.28, green: 0.92, blue: 0.55),
+        Color(red: 0.35, green: 0.75, blue: 1.00),
+        Color(red: 1.00, green: 0.55, blue: 0.10),
+        Color(red: 0.90, green: 0.30, blue: 1.00),
+        .white,
+    ]
 
-    init() {
-        let palette: [Color] = [
-            Color(red: 1.00, green: 0.84, blue: 0.28),  // gold
-            Color(red: 1.00, green: 0.28, blue: 0.35),  // pink
-            Color(red: 0.28, green: 0.92, blue: 0.55),  // green
-            Color(red: 0.35, green: 0.75, blue: 1.00),  // sky
-            Color(red: 1.00, green: 0.55, blue: 0.10),  // orange
-            Color(red: 0.90, green: 0.30, blue: 1.00),  // purple
-            .white,
-        ]
-        flakes = (0..<110).map { _ in
-            Flake(
-                xFrac:  .random(in: 0.02...0.98),
-                speed:  .random(in: 150...420),
-                drift:  .random(in: -40...40),
-                size:   .random(in: 7...16),
-                rot0:   .random(in: 0...360),
-                rotV:   .random(in: -260...260),
-                color:  palette.randomElement()!,
-                delay:  .random(in: 0...3.5),
-                isRect: Bool.random()
-            )
-        }
-    }
+    @State private var t0    = Date.now
+    @State private var flakes = Self.makeFlakes()
 
     var body: some View {
         TimelineView(.animation) { tl in
             Canvas { ctx, size in
                 let now  = tl.date.timeIntervalSince(t0)
-                let loop = size.height + 40
+                let loop = Double(size.height) + 40
                 for f in flakes {
-                    let t       = max(0, now - f.delay)
-                    let raw     = CGFloat(t) * f.speed
-                    let y       = raw.truncatingRemainder(dividingBy: loop) - 20
-                    let tCycle  = raw.truncatingRemainder(dividingBy: loop) / f.speed
-                    let x       = f.xFrac * size.width + f.drift * tCycle
-                    let rot     = f.rot0 + f.rotV * t   // вращение не сбрасывается
-                    let h   = f.size / 2
-                    var c   = ctx
+                    let elapsed = max(0, now - f.delay)
+                    let period  = loop / Double(f.speed)
+                    let tLoop   = elapsed.truncatingRemainder(dividingBy: period)
+                    let y       = CGFloat(tLoop) * f.speed - 20
+                    let x       = f.xFrac * size.width + f.drift * CGFloat(tLoop)
+                    let rot     = f.rot0 + f.rotV * elapsed
+                    let h       = f.size / 2
+                    var c = ctx
                     c.translateBy(x: x, y: y)
                     c.rotate(by: .degrees(rot))
                     if f.isRect {
@@ -72,6 +57,22 @@ struct ConfettiView: View {
         .ignoresSafeArea()
         .allowsHitTesting(false)
     }
+
+    private static func makeFlakes() -> [Flake] {
+        (0..<110).map { _ in
+            Flake(
+                xFrac:  .random(in: 0.02...0.98),
+                speed:  .random(in: 150...420),
+                drift:  .random(in: -40...40),
+                size:   .random(in: 7...16),
+                rot0:   .random(in: 0...360),
+                rotV:   .random(in: -260...260),
+                color:  palette.randomElement()!,
+                delay:  .random(in: 0...3.5),
+                isRect: Bool.random()
+            )
+        }
+    }
 }
 
 // MARK: - WinView
@@ -79,6 +80,11 @@ struct ConfettiView: View {
 struct WinView: View {
     let message: String
     var onBack: () -> Void
+
+    @State private var showTitle         = false
+    @State private var showButton        = false
+    @State private var countdown         = 10
+    @State private var countdownTask:    Task<Void, Never>? = nil
 
     var body: some View {
         ZStack {
@@ -89,33 +95,74 @@ struct WinView: View {
                     .padding(.top, 32)
                     .padding(.horizontal, 80)
 
-                gradientText("VICTORY", gradient: .xuraSignature, size: 44)
-                    .padding(.top, 12)
+                if showTitle {
+                    VStack(spacing: 0) {
+                        gradientText("VICTORY", gradient: .xuraSignature, size: 44)
+                            .padding(.top, 12)
 
-                if !message.isEmpty {
-                    Text(message)
-                        .font(.xuraBody)
-                        .foregroundColor(.xuraTextTertiary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 32)
-                        .padding(.top, 12)
+                        if !message.isEmpty {
+                            Text(message)
+                                .font(.xuraBody)
+                                .foregroundColor(.xuraTextTertiary)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 32)
+                                .padding(.top, 12)
+                        }
+                    }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
 
                 Spacer()
 
-                XuraCardButton(
-                    title: "BACK TO GAMES",
-                    subtitle: "Play again",
-                    systemIcon: "gamecontroller.fill",
-                    color: .xuraGold,
-                    action: onBack
-                )
-                .padding(.bottom, 32)
+                if showButton {
+                    XuraCardButton(
+                        title: "BACK TO GAMES",
+                        subtitle: "Returning in \(countdown)s",
+                        systemIcon: "gamecontroller.fill",
+                        color: .xuraGold
+                    ) {
+                        countdownTask?.cancel()
+                        onBack()
+                    }
+                    .padding(.bottom, 32)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
 
             ConfettiView()
         }
         .navigationBarBackButtonHidden(true)
+        .onAppear {
+            let animated = UserPrefs.animationsEnabled
+            if animated {
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.80)) {
+                    showTitle = true
+                }
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.80).delay(0.18)) {
+                    showButton = true
+                }
+            } else {
+                showTitle  = true
+                showButton = true
+            }
+            startCountdown()
+        }
+        .onDisappear { countdownTask?.cancel() }
+    }
+
+    private func startCountdown() {
+        let total = UserPrefs.resultCountdown
+        countdown = total
+        countdownTask?.cancel()
+        countdownTask = Task { @MainActor in
+            for remaining in stride(from: total - 1, through: 0, by: -1) {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                countdown = remaining
+            }
+            guard !Task.isCancelled else { return }
+            onBack()
+        }
     }
 
     private func gradientText(_ text: String, gradient: LinearGradient, size: CGFloat) -> some View {

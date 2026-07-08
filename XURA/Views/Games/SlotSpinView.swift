@@ -38,48 +38,58 @@ struct SlotSpinView: View {
                 GeometryReader { geo in
                     let cw = (geo.size.width - reelGap * 2) / 3
                     let ch = reelCellH
-                    ZStack {
-                        HStack(spacing: reelGap) {
-                            SlotReelView(vm: leftReel,   reelW: cw)
-                            SlotReelView(vm: centerReel, reelW: cw)
-                            SlotReelView(vm: rightReel,  reelW: cw)
-                        }
-                        if !winLines.isEmpty {
-                            SlotPaylineOverlay(
-                                wins: winLines,
-                                cellSize: CGSize(width: cw, height: ch),
-                                reelGap: reelGap
-                            )
-                            .frame(width: geo.size.width, height: ch * 3)
-                        }
+                    HStack(spacing: reelGap) {
+                        SlotReelView(vm: leftReel,   reelW: cw)
+                        SlotReelView(vm: centerReel, reelW: cw)
+                        SlotReelView(vm: rightReel,  reelW: cw)
                     }
                     .frame(width: geo.size.width, height: ch * 3)
                 }
                 .frame(height: reelCellH * 3)
                 .padding(.horizontal, 24)
 
-                Spacer(minLength: 16)
+                // ── Below reels: title close to reels, button pinned to bottom ──
+                if case .result(let win) = phase, let res = spinResult {
+                    // VICTORY / DEFEAT right below the reels
+                    resultHeader(win: win, result: res)
+                        .padding(.top, 20)
+                        .padding(.horizontal, 24)
 
-                // ── Bottom: waiting indicator OR result panel ────────────────
-                Group {
-                    if case .result(let win) = phase, let res = spinResult {
-                        resultPanel(win: win, result: res)
-                    } else {
-                        waitingPanel
-                    }
+                    Spacer()
+
+                    // BACK + countdown pinned to bottom
+                    resultFooter(win: win)
+                        .padding(.bottom, 24)
+                } else {
+                    Spacer(minLength: 16)
+                    waitingPanel
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 24)
                 }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 24)
-                .animation(.spring(response: 0.42, dampingFraction: 0.78), value: isResult)
             }
 
-            // Particles
+            // Particles — sit above VStack but below the payline overlay
             if case .result(let win) = phase {
                 Group {
                     if win { ConfettiView() } else { DefeatParticlesView() }
                 }
                 .allowsHitTesting(false)
                 .ignoresSafeArea()
+            }
+
+            // Payline overlay is the topmost layer so confetti never hides it
+            if !winLines.isEmpty {
+                VStack(spacing: 0) {
+                    Spacer().frame(height: 54)
+                    GeometryReader { geo in
+                        SlotPaylineOverlay(wins: winLines, reelGap: reelGap)
+                            .frame(width: geo.size.width, height: reelCellH * 3)
+                    }
+                    .frame(height: reelCellH * 3)
+                    .padding(.horizontal, 24)
+                    Spacer()
+                }
+                .allowsHitTesting(false)
             }
         }
         .navigationBarBackButtonHidden(true)
@@ -116,11 +126,11 @@ struct SlotSpinView: View {
 
     private var waitingPanel: some View {
         VStack(spacing: 14) {
-            if liveWaiting {
-                Text("WAITING FOR RESULT")
-                    .font(.xuraMicro).tracking(1.2)
-                    .foregroundColor(.xuraTextTertiary)
-            }
+            Text(liveWaiting
+                 ? "Waiting for server result..."
+                 : "Result is being calculated...")
+                .font(.xuraMicro)
+                .foregroundColor(.xuraTextTertiary)
 
             Button { tapSkip() } label: {
                 Text("SKIP")
@@ -153,46 +163,45 @@ struct SlotSpinView: View {
 
     // MARK: - Result panel
 
-    private func resultPanel(win: Bool, result: SlotSpinResult) -> some View {
-        VStack(spacing: 14) {
+    // VICTORY / DEFEAT + payout — slides in from below, sits right under the reels
+    private func resultHeader(win: Bool, result: SlotSpinResult) -> some View {
+        VStack(spacing: 6) {
             if win {
                 Text("VICTORY")
-                    .font(.montserrat(30, weight: .bold))
+                    .font(.montserrat(42, weight: .bold))
                     .foregroundStyle(LinearGradient.xuraSignature)
                 if result.payout > 0 {
                     Text("+\(formatXRPBalance(Decimal(result.payout)))")
-                        .font(.montserrat(15, weight: .semibold))
-                        .foregroundColor(.xuraGold)
+                        .font(.montserrat(22, weight: .bold))
+                        .foregroundStyle(LinearGradient.xuraWin)
                 }
             } else {
                 Text("DEFEAT")
-                    .font(.montserrat(30, weight: .bold))
+                    .font(.montserrat(42, weight: .bold))
                     .foregroundStyle(LinearGradient.xuraLost)
                 Text("Better luck next time")
                     .font(.xuraBody)
                     .foregroundColor(.xuraTextTertiary)
+                    .padding(.top, 2)
             }
+        }
+        .frame(maxWidth: .infinity)
+        .transition(.asymmetric(
+            insertion:  .move(edge: .bottom).combined(with: .opacity),
+            removal:    .move(edge: .bottom).combined(with: .opacity)
+        ))
+    }
 
-            HStack(spacing: 12) {
-                Button { handleBack() } label: {
-                    Text("BACK")
-                        .font(.xuraCardTitle)
-                        .foregroundColor(.xuraBlack)
-                        .frame(height: 52).frame(maxWidth: .infinity)
-                        .background(win ? Color.xuraGold : Color.xuraPink)
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
-                }
-                .buttonStyle(.plain)
-
-                Text("\(countdown)s")
-                    .font(.montserrat(16, weight: .bold))
-                    .foregroundColor(.xuraTextTertiary)
-                    .frame(width: 52, height: 52)
-                    .background(Color.xuraGlassFill)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12)
-                        .strokeBorder(Color.xuraGlassBorder, lineWidth: 1))
-            }
+    // BACK button + countdown — pinned to the bottom of the screen
+    private func resultFooter(win: Bool) -> some View {
+        XuraCardButton(
+            title: "BACK TO GAMES",
+            subtitle: "Returning in \(countdown)s",
+            systemIcon: "gamecontroller.fill",
+            color: .xuraGold
+        ) {
+            _countdownTask?.cancel()
+            handleBack()
         }
         .transition(.asymmetric(
             insertion:  .move(edge: .bottom).combined(with: .opacity),
@@ -221,7 +230,7 @@ struct SlotSpinView: View {
             UserPrefs.trialBalance -= bet
             if result.payout > 0 { UserPrefs.trialBalance += result.payout }
             trialResult = result   // stored now so SKIP can use it immediately
-            try? await Task.sleep(for: .milliseconds(1400))
+            try? await Task.sleep(for: .milliseconds(Int.random(in: 5000...7000)))
             guard !Task.isCancelled else { return }
             await stopReelsSequentially(result: result)
         } else {
@@ -372,7 +381,13 @@ struct SlotSpinView: View {
 
             Task {
                 try? await Task.sleep(for: .milliseconds(350))
-                withAnimation { winLines = result.wins }
+                // Sort ascending by multiplier: least exciting first → most exciting last
+                let sorted = result.wins.sorted {
+                    let m0 = SlotSymbol(rawValue: $0.symbol)?.multiplier ?? 0
+                    let m1 = SlotSymbol(rawValue: $1.symbol)?.multiplier ?? 0
+                    return m0 < m1
+                }
+                withAnimation { winLines = sorted }
             }
         }
 
@@ -391,14 +406,16 @@ struct SlotSpinView: View {
     // MARK: - Countdown / navigation
 
     private func startCountdown() {
-        countdown = 10
+        let total = UserPrefs.resultCountdown
+        countdown = total
         _countdownTask?.cancel()
         _countdownTask = Task { @MainActor in
-            for remaining in stride(from: 9, through: 0, by: -1) {
+            for remaining in stride(from: total - 1, through: 0, by: -1) {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
                 countdown = remaining
             }
+            guard !Task.isCancelled else { return }
             handleBack()
         }
     }

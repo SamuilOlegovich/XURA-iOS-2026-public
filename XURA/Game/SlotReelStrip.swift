@@ -44,15 +44,18 @@ struct SlotReelStrip {
     // MARK: - Win resolution
 
     // Returns the matching symbol ID (≥0) for a winning line, or -1 for no win.
-    // Wild (6) substitutes any symbol. Three Wilds = no win per spec.
+    // Wild (6) substitutes for any number of missing symbols on the line:
+    //   1 Wild + 2 same  → win with those symbol's multiplier
+    //   2 Wilds + 1 any  → win with that symbol's multiplier
+    //   3 Wilds           → NO win (Wild has no multiplier of its own)
     static func resolveWin(_ sym0: Int, _ sym1: Int, _ sym2: Int) -> Int {
         var found = -1
         for sym in [sym0, sym1, sym2] {
-            if sym == 6 { continue }
+            if sym == 6 { continue }           // Wild skips — substitutes silently
             if found == -1 { found = sym }
-            else if found != sym { return -1 }
+            else if found != sym { return -1 } // two different real symbols — no win
         }
-        return found
+        return found   // -1 if all three were Wild
     }
 
     // Check all 5 paylines; return winning lines with their symbol IDs.

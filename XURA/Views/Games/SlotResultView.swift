@@ -51,7 +51,7 @@ struct SlotResultView: View {
                         SlotReelView(vm: rightReel)
                     }
                     if !winLines.isEmpty {
-                        SlotPaylineOverlay(wins: winLines, cellSize: cellSize, reelGap: reelGap)
+                        SlotPaylineOverlay(wins: winLines, reelGap: reelGap)
                             .frame(
                                 width:  cellSize.width * 3 + reelGap * 2,
                                 height: cellSize.height * 3
@@ -65,7 +65,6 @@ struct SlotResultView: View {
                 // Result panel
                 if case .result(let win) = phase {
                     resultPanel(win: win)
-                        .padding(.horizontal, 24)
                         .padding(.bottom, 32)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 } else {
@@ -96,42 +95,35 @@ struct SlotResultView: View {
         let pending = coordinator.pendingSlotResult
 
         return VStack(spacing: 14) {
-            if win {
-                Text("VICTORY")
-                    .font(.montserrat(30, weight: .bold))
-                    .foregroundStyle(LinearGradient.xuraSignature)
-                if let payout = pending?.payout, payout > 0 {
-                    Text("+\(formatXRPBalance(Decimal(payout)))")
-                        .font(.montserrat(15, weight: .semibold))
-                        .foregroundColor(.xuraGold)
+            VStack(spacing: 6) {
+                if win {
+                    Text("VICTORY")
+                        .font(.montserrat(30, weight: .bold))
+                        .foregroundStyle(LinearGradient.xuraSignature)
+                    if let payout = pending?.payout, payout > 0 {
+                        Text("+\(formatXRPBalance(Decimal(payout)))")
+                            .font(.montserrat(15, weight: .semibold))
+                            .foregroundColor(.xuraGold)
+                    }
+                } else {
+                    Text("DEFEAT")
+                        .font(.montserrat(30, weight: .bold))
+                        .foregroundStyle(LinearGradient.xuraLost)
+                    Text("Better luck next time")
+                        .font(.xuraBody)
+                        .foregroundColor(.xuraTextTertiary)
                 }
-            } else {
-                Text("DEFEAT")
-                    .font(.montserrat(30, weight: .bold))
-                    .foregroundStyle(LinearGradient.xuraLost)
-                Text("Better luck next time")
-                    .font(.xuraBody)
-                    .foregroundColor(.xuraTextTertiary)
             }
+            .padding(.horizontal, 24)
 
-            HStack(spacing: 12) {
-                Button { dismiss() } label: {
-                    Text("BACK TO GAMES")
-                        .font(.xuraCardTitle)
-                        .foregroundColor(.xuraBlack)
-                        .frame(height: 52).frame(maxWidth: .infinity)
-                        .background(win ? Color.xuraGold : Color.xuraPink)
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
-                }
-                .buttonStyle(.plain)
-
-                Text("\(countdown)s")
-                    .font(.montserrat(16, weight: .bold))
-                    .foregroundColor(.xuraTextTertiary)
-                    .frame(width: 52, height: 52)
-                    .background(Color.xuraGlassFill)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.xuraGlassBorder, lineWidth: 1))
+            XuraCardButton(
+                title: "BACK TO GAMES",
+                subtitle: "Returning in \(countdown)s",
+                systemIcon: "gamecontroller.fill",
+                color: .xuraGold
+            ) {
+                _countdownTask?.cancel()
+                dismiss()
             }
         }
     }
@@ -193,14 +185,16 @@ struct SlotResultView: View {
     }
 
     private func startCountdown() {
-        countdown = 10
+        let total = UserPrefs.resultCountdown
+        countdown = total
         _countdownTask?.cancel()
         _countdownTask = Task { @MainActor in
-            for remaining in stride(from: 9, through: 0, by: -1) {
+            for remaining in stride(from: total - 1, through: 0, by: -1) {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
                 countdown = remaining
             }
+            guard !Task.isCancelled else { return }
             dismiss()
         }
     }

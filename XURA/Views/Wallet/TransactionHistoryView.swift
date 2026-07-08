@@ -3,94 +3,142 @@ import SwiftUI
 // MARK: - Transaction Kind
 
 enum TxKind {
-    case gameBet, gameWin, gameLose
+    case slotBet, slotWin, slotLose
+    case rouletteBet, rouletteWin, rouletteLose
     case referralCode, referralReward, lotto
     case regularSend, regularReceive
     case other(String)
+
+    // MARK: Classify
 
     static func classify(_ tx: XrplTxRecord) -> TxKind {
         guard tx.txType == "Payment" else { return .other(tx.txType) }
         guard let memo = tx.memoData?.uppercased() else {
             return tx.isIncoming ? .regularReceive : .regularSend
         }
-        if memo.hasPrefix("RLT:REF:CODE:")    { return .referralCode }
-        if memo.hasPrefix("RLT:REF:REWARD:")  { return .referralReward }
-        if memo.hasPrefix("RLT:LOTTO:")       { return .lotto }
-        if tx.isIncoming {
-            if memo.contains(":WIN")                                        { return .gameWin }
-            if memo.contains(":LOSE")                                       { return .gameLose }
-            if memo.hasPrefix("WIN:") || memo.hasPrefix("JKPT:") || memo.hasPrefix("LOTO:") { return .gameWin }
-            if memo.hasPrefix("LOSE:")                                      { return .gameLose }
+
+        if memo.hasPrefix("RLT:REF:CODE:")   { return .referralCode }
+        if memo.hasPrefix("RLT:REF:REWARD:") { return .referralReward }
+        if memo.hasPrefix("RLT:LOTTO:")      { return .lotto }
+
+        if memo.hasPrefix("SLOT:") {
+            if tx.isIncoming { return memo.contains(":WIN") ? .slotWin : .slotLose }
+            return .slotBet
         }
-        if !tx.isIncoming && memo.hasPrefix("RLT:") && memo.contains("@") { return .gameBet }
+
+        if memo.hasPrefix("RLT:") {
+            if tx.isIncoming {
+                if memo.contains(":WIN")  { return .rouletteWin }
+                return .rouletteLose
+            }
+            return .rouletteBet
+        }
+
+        if tx.isIncoming {
+            if memo.hasPrefix("WIN:") || memo.hasPrefix("JKPT:") || memo.hasPrefix("LOTO:") {
+                return .rouletteWin
+            }
+            if memo.hasPrefix("LOSE:") { return .rouletteLose }
+        }
+
         return tx.isIncoming ? .regularReceive : .regularSend
     }
 
+    // MARK: Icon
+
     var iconName: String {
         switch self {
-        case .gameBet:         return "gamecontroller.fill"
-        case .gameWin:         return "star.circle.fill"
-        case .gameLose:        return "xmark.circle.fill"
-        case .referralCode:    return "person.crop.circle.badge.checkmark"
-        case .referralReward:  return "gift.fill"
-        case .lotto:           return "ticket.fill"
-        case .regularSend:     return "arrow.up.right.circle.fill"
-        case .regularReceive:  return "arrow.down.left.circle.fill"
-        case .other:           return "arrow.2.circlepath"
+        case .slotBet:        return "rectangle.split.3x1"
+        case .slotWin:        return "star.fill"
+        case .slotLose:       return "bolt.slash.fill"
+        case .rouletteBet:    return "chart.pie.fill"
+        case .rouletteWin:    return "star.circle.fill"
+        case .rouletteLose:   return "minus.circle.fill"
+        case .referralCode:   return "person.badge.key.fill"
+        case .referralReward: return "gift.fill"
+        case .lotto:          return "dice.fill"
+        case .regularSend:    return "paperplane.fill"
+        case .regularReceive: return "arrow.down.circle.fill"
+        case .other:          return "arrow.2.circlepath"
         }
     }
+
+    var iconFontSize: CGFloat {
+        switch self {
+        case .slotBet:                       return 21
+        case .slotWin:                       return 26
+        case .slotLose:                      return 22
+        case .rouletteBet:                   return 24
+        case .rouletteWin:                   return 26
+        case .rouletteLose:                  return 24
+        case .referralCode, .referralReward: return 22
+        case .lotto:                         return 24
+        case .regularSend:                   return 22
+        case .regularReceive, .other:        return 24
+        }
+    }
+
+    // MARK: Color
 
     var iconColor: Color {
         switch self {
-        case .gameWin:                                    return .xuraCyan
-        case .gameBet, .referralReward, .lotto:           return .xuraGold
-        case .gameLose:        return .xuraPurple
-        case .referralCode:    return .xuraPurple
-        case .regularSend:     return .xuraPink
-        case .regularReceive:  return .xuraSuccess
-        case .other:           return .xuraGold
+        case .slotBet, .slotWin, .slotLose:             return .xuraPurple
+        case .rouletteBet, .rouletteWin, .rouletteLose: return .xuraGold
+        case .referralCode:                              return .xuraPurple
+        case .referralReward, .lotto:                   return .xuraGold
+        case .regularSend:                               return .xuraPink
+        case .regularReceive:                            return .xuraSuccess
+        case .other:                                     return .xuraGold
         }
     }
 
+    // MARK: Label
+
     var label: String {
         switch self {
-        case .gameBet:         return "Game Bet"
-        case .gameWin:         return "WIN"
-        case .gameLose:        return "LOST"
-        case .referralCode:    return "Referral Code"
-        case .referralReward:  return "Referral Reward"
-        case .lotto:           return "Lotto Draw"
-        case .regularSend:     return "Sent"
-        case .regularReceive:  return "Received"
-        case .other(let t):    return t
+        case .slotBet:        return "Slot Bet"
+        case .slotWin:        return "Slot WIN"
+        case .slotLose:       return "Slot LOSE"
+        case .rouletteBet:    return "Roulette Bet"
+        case .rouletteWin:    return "Roulette WIN"
+        case .rouletteLose:   return "Roulette LOSE"
+        case .referralCode:   return "Referral Code"
+        case .referralReward: return "Referral Reward"
+        case .lotto:          return "Lotto Draw"
+        case .regularSend:    return "Sent"
+        case .regularReceive: return "Received"
+        case .other(let t):   return t
         }
     }
 
     var labelColor: Color { .xuraTextPrimary }
-
     var badgeText: String? { nil }
+
+    // MARK: Glow
 
     var glowRadius: CGFloat {
         switch self {
-        case .gameWin, .gameLose: return 14
-        case .gameBet:            return 10
-        default:                  return 5
+        case .slotWin, .rouletteWin:   return 16
+        case .slotLose, .rouletteLose: return 8
+        case .slotBet, .rouletteBet:   return 10
+        default:                        return 5
         }
     }
 
     var glowOpacity: Double {
         switch self {
-        case .gameWin, .gameLose: return 0.55
-        case .gameBet:            return 0.38
-        default:                  return 0.18
+        case .slotWin, .rouletteWin:   return 0.60
+        case .slotLose, .rouletteLose: return 0.30
+        case .slotBet, .rouletteBet:   return 0.40
+        default:                        return 0.18
         }
     }
 
     var rowBackground: Color {
         switch self {
-        case .gameWin:  return Color.xuraGold.opacity(0.05)
-        case .gameLose: return Color.xuraPink.opacity(0.04)
-        default:        return Color.xuraBlack
+        case .slotWin:     return Color.xuraPurple.opacity(0.06)
+        case .rouletteWin: return Color.xuraGold.opacity(0.05)
+        default:           return Color.xuraBlack
         }
     }
 
@@ -98,22 +146,26 @@ enum TxKind {
         isIncoming ? .xuraSuccess : .xuraPink
     }
 
+    // MARK: Detail line
+
     func detailLine(memo: String?) -> String? {
         guard let memo else { return nil }
+        let upper = memo.uppercased()
         switch self {
-        case .gameBet:
+        case .slotBet:
+            if let amt = memo.components(separatedBy: ":")[safe: 1] { return "Bet: \(amt) XRP" }
+            return nil
+        case .slotWin, .slotLose:
+            let stops = upper.components(separatedBy: ":")[safe: 1] ?? ""
+            return stops.isEmpty ? nil : "Stops: \(stops)"
+        case .rouletteBet:
             return parseBetDetail(memo)
-        case .gameWin, .gameLose:
-            let upper = memo.uppercased()
-            let parts = memo.components(separatedBy: ":")
-            if upper.contains(":WIN") || upper.contains(":LOSE") {
-                let result = parts.count >= 3 ? parts[2] : (parts.count >= 2 ? parts[1] : "")
-                return result.isEmpty ? nil : "Result: \(result)"
-            }
-            if upper.hasPrefix("WIN:") || upper.hasPrefix("LOSE:") || upper.hasPrefix("JKPT:") {
-                return parts.count >= 2 ? "Result: \(parts[1])" : nil
-            }
-            return String(memo.prefix(50))
+        case .rouletteWin, .rouletteLose:
+            let info = upper.components(separatedBy: ":")[safe: 1] ?? ""
+            if info == "R" { return "Result: Red" }
+            if info == "B" { return "Result: Black" }
+            if let n = Int(info) { return "Number: \(n)" }
+            return info.isEmpty ? nil : "Result: \(info)"
         case .referralCode:
             let code = memo.components(separatedBy: ":").last ?? ""
             return code.isEmpty ? nil : "Code: \(code)"
@@ -139,15 +191,21 @@ enum TxKind {
             guard let code = bp.first, let amt = bp.last else { continue }
             let c = code.lowercased()
             let name: String
-            if      c == "r"              { name = "Red" }
-            else if c == "b"              { name = "Black" }
-            else if c.hasPrefix("n")      { name = "№\(code.dropFirst())" }
-            else                          { name = code.uppercased() }
+            if      c == "r"         { name = "Red" }
+            else if c == "b"         { name = "Black" }
+            else if c.hasPrefix("n") { name = "№\(code.dropFirst())" }
+            else                     { name = code.uppercased() }
             segments.append("\(name) \(amt) XRP")
         }
         var line = segments.joined(separator: "  ·  ")
         if ref != "0" { line += "  ·  ref #\(ref)" }
         return line.isEmpty ? nil : line
+    }
+}
+
+private extension Array {
+    subscript(safe index: Int) -> Element? {
+        indices.contains(index) ? self[index] : nil
     }
 }
 
@@ -304,7 +362,6 @@ struct TxRowView: View {
             iconView
 
             VStack(alignment: .leading, spacing: 5) {
-                // Label row
                 HStack(alignment: .center, spacing: 0) {
                     Text(kind.label)
                         .font(.xuraCardTitle)
@@ -331,7 +388,6 @@ struct TxRowView: View {
                     }
                 }
 
-                // Counterparty + date
                 HStack {
                     Text(counterparty)
                         .font(.xuraMicro)
@@ -342,7 +398,6 @@ struct TxRowView: View {
                         .foregroundColor(.xuraTextTertiary)
                 }
 
-                // Game / referral detail
                 if let detail = kind.detailLine(memo: tx.memoData) {
                     Text(detail)
                         .font(.xuraMicro)
@@ -363,14 +418,14 @@ struct TxRowView: View {
 
     private var iconView: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 12)
+            RoundedRectangle(cornerRadius: 13)
                 .fill(kind.iconColor.opacity(pulsing ? 0.20 : 0.10))
-                .frame(width: 48, height: 48)
-            RoundedRectangle(cornerRadius: 12)
+                .frame(width: 52, height: 52)
+            RoundedRectangle(cornerRadius: 13)
                 .stroke(kind.iconColor.opacity(pulsing ? 0.46 : 0.20), lineWidth: 1)
-                .frame(width: 48, height: 48)
+                .frame(width: 52, height: 52)
             Image(systemName: kind.iconName)
-                .font(.system(size: 20, weight: .medium))
+                .font(.system(size: kind.iconFontSize, weight: .semibold))
                 .foregroundColor(kind.iconColor)
                 .scaleEffect(pulsing ? 1.09 : 0.95)
         }

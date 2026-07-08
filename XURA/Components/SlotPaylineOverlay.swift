@@ -1,44 +1,45 @@
 import SwiftUI
 
 // Transparent Canvas overlay drawn on top of the 3×3 reel grid.
-// Animates each winning payline sequentially: trace → dots → badge.
+// Reveals each winning payline sequentially: cell borders glow → line traces → badge appears.
+// Icons are NOT covered: the line is thin (2 pt core) and cells are highlighted via border, not fill.
+// Wins must arrive pre-sorted from least valuable to most valuable symbol.
 
 struct SlotPaylineOverlay: View {
-    let wins:     [(payline: SlotPayline, symbol: Int)]
-    let cellSize: CGSize    // single cell, e.g. (90, 88)
-    let reelGap:  CGFloat   // horizontal gap between reels, e.g. 8
+    let wins:    [(payline: SlotPayline, symbol: Int)]
+    let reelGap: CGFloat   // gap between reels, e.g. 8
 
     @State private var startDate: Date? = nil
 
-    // Per-spec timing
-    private let drawDuration:   Double = 0.580   // seconds per line
-    private let betweenDelay:   Double = 0.640   // seconds between lines
-    private let badgeThreshold: Double = 0.72    // progress when badge fades in
+    // Timing per line
+    private let revealDuration: Double = 0.55   // time to trace the full line
+    private let holdDuration:   Double = 0.30   // pause before next line starts
+    private var slotDuration:   Double { revealDuration + holdDuration }
 
     var body: some View {
         TimelineView(.animation) { tl in
-            Canvas { ctx, _ in
-                guard let start = startDate, !wins.isEmpty else { return }
+            Canvas { ctx, size in
+                guard let start = startDate,
+                      !wins.isEmpty,
+                      size.width > 0, size.height > 0 else { return }
+
                 let elapsed = tl.date.timeIntervalSince(start)
+                let cellW   = (size.width - reelGap * 2) / 3
+                let cellH   = size.height / 3
 
                 for (i, win) in wins.enumerated() {
-                    let lineStart   = Double(i) * (drawDuration + betweenDelay)
-                    let lineElapsed = elapsed - lineStart
-                    guard lineElapsed > 0 else { break }   // lines start sequentially
-                    let raw      = min(1.0, lineElapsed / drawDuration)
-                    let progress = easeInOut(raw)
-                    drawWin(ctx: &ctx, win: win, progress: progress)
+                    let lineStart   = Double(i) * slotDuration
+                    let rawProgress = (elapsed - lineStart) / revealDuration
+                    guard rawProgress > 0 else { break }
+                    let progress = easeOut(min(1.0, rawProgress))
+                    drawWin(ctx: &ctx, win: win, progress: progress, cW: cellW, cH: cellH)
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(false)
-        .onAppear {
-            guard !wins.isEmpty else { return }
-            startDate = Date()
-        }
-        .onDisappear { startDate = nil }
-        .onChange(of: wins.map(\.payline.rawValue)) {
-            // Restart animation if the win set changes mid-session
+        // .task(id:) fires on first appear AND on every wins change — replaces onAppear+onChange
+        .task(id: wins.map { $0.payline.rawValue }) {
             startDate = wins.isEmpty ? nil : Date()
         }
     }
@@ -47,71 +48,86 @@ struct SlotPaylineOverlay: View {
 
     private func drawWin(ctx: inout GraphicsContext,
                          win: (payline: SlotPayline, symbol: Int),
-                         progress: Double) {
+                         progress: Double,
+                         cW: CGFloat, cH: CGFloat) {
         let color = win.payline.color
-        let pts   = win.payline.cells.map { cellCenter(row: $0.row, col: $0.col) }
+        let cells = win.payline.cells
+        let pts   = cells.map { cellCenter(row: $0.row, col: $0.col, cW: cW, cH: cH) }
 
+        // 1. ── Cell border highlight ───────────────────────────────────────────
+        // Cells fade in sequentially as the trace passes through them.
+        // Drawn as a BORDER (not fill) so icons stay fully visible.
+        for (j, cell) in cells.enumerated() {
+            let cellT = max(0.0, min(1.0, progress * 3.0 - Double(j)))
+            guard cellT > 0 else { continue }
+            let rect   = cellRect(row: cell.row, col: cell.col, cW: cW, cH: cH)
+            let inner  = rect.insetBy(dx: 4, dy: 4)
+            let border = Path(roundedRect: inner, cornerRadius: 10)
+            // Very subtle tint so icon colour still shows through
+            ctx.fill(border, with: .color(color.opacity(0.08 * cellT)))
+            // Bright border ring — primary visual indicator for the winning cell
+            ctx.stroke(border, with: .color(color.opacity(0.85 * cellT)),
+                       style: .init(lineWidth: 2.0))
+            // Outer soft glow ring
+            let outer = Path(roundedRect: inner.insetBy(dx: -4, dy: -4), cornerRadius: 14)
+            ctx.stroke(outer, with: .color(color.opacity(0.18 * cellT)),
+                       style: .init(lineWidth: 5))
+        }
+
+        // 2. ── Traced line ──────────────────────────────────────────────────────
+        // Three layers: wide outer glow (subtle), narrow glow, hair-thin core.
+        // Total visible width stays narrow so icons are not obscured.
         let L1    = dist(pts[0], pts[1])
         let L2    = dist(pts[1], pts[2])
         let total = L1 + L2
         let drawn = progress * total
+        let path  = partialPath(pts: pts, L1: L1, L2: L2, drawn: drawn)
 
-        // 1. Traced path (glow + solid line)
-        let traced = partialPath(pts: pts, L1: L1, L2: L2, drawn: drawn)
-        let glowW  = cellSize.height * 0.24
-        let lineW  = cellSize.height * 0.055
-        ctx.stroke(traced, with: .color(color.opacity(0.19)), style: .init(lineWidth: glowW, lineCap: .round, lineJoin: .round))
-        ctx.stroke(traced, with: .color(color),               style: .init(lineWidth: lineW, lineCap: .round, lineJoin: .round))
+        // Outer soft glow — barely visible, just adds depth
+        ctx.stroke(path, with: .color(color.opacity(0.14)),
+                   style: .init(lineWidth: 12, lineCap: .round, lineJoin: .round))
+        // Inner glow
+        ctx.stroke(path, with: .color(color.opacity(0.45)),
+                   style: .init(lineWidth: 4, lineCap: .round, lineJoin: .round))
+        // Core — thin, sharp line
+        ctx.stroke(path, with: .color(color),
+                   style: .init(lineWidth: 2, lineCap: .round, lineJoin: .round))
 
-        // 2. Dots at each node — pop in as trace reaches them
-        drawNode(ctx: &ctx, at: pts[0], color: color, drawn: drawn, threshold: 0)
-        drawNode(ctx: &ctx, at: pts[1], color: color, drawn: drawn, threshold: L1)
-        drawNode(ctx: &ctx, at: pts[2], color: color, drawn: drawn, threshold: L1 + L2)
+        // 3. ── Node dots at each waypoint ─────────────────────────────────────
+        let thresholds: [Double] = [0, L1, L1 + L2]
+        for (j, pt) in pts.enumerated() {
+            let delta = drawn - thresholds[j]
+            guard delta > 0 else { continue }
+            let scale  = min(1.0, delta / 12.0)
+            let r      = CGFloat(5.0 * scale)
+            let dotBox = CGRect(x: pt.x - r, y: pt.y - r, width: r * 2, height: r * 2)
+            ctx.fill(Path(ellipseIn: dotBox), with: .color(color.opacity(scale)))
+            ctx.stroke(Path(ellipseIn: dotBox), with: .color(.white.opacity(0.70 * scale)),
+                       style: .init(lineWidth: 1.0))
+        }
 
-        // 3. Badge (fades in during last 28% of animation)
-        guard progress >= badgeThreshold else { return }
-        let alpha = (progress - badgeThreshold) / (1.0 - badgeThreshold)
-        drawBadge(ctx: &ctx, win: win, midPt: pts[1], color: color, alpha: alpha)
-    }
-
-    // MARK: - Node dot
-
-    private func drawNode(ctx: inout GraphicsContext, at pt: CGPoint,
-                          color: Color, drawn: Double, threshold: Double) {
-        let delta = drawn - threshold
-        guard delta > 0 else { return }
-        let scale = min(1.0, delta / 14.0)   // pop in over 14pt of trace
-        let r     = 10.0 * scale
-        let rect  = CGRect(x: pt.x - r, y: pt.y - r, width: r * 2, height: r * 2)
-        ctx.fill(Path(ellipseIn: rect.insetBy(dx: -5, dy: -5)), with: .color(color.opacity(0.18 * scale)))
-        ctx.fill(Path(ellipseIn: rect),                          with: .color(color.opacity(0.65 * scale)))
-        ctx.stroke(Path(ellipseIn: rect), with: .color(color.opacity(scale)),
-                   style: .init(lineWidth: 1.5))
-    }
-
-    // MARK: - Badge pill
-
-    private func drawBadge(ctx: inout GraphicsContext,
-                           win: (payline: SlotPayline, symbol: Int),
-                           midPt: CGPoint, color: Color, alpha: Double) {
+        // 4. ── Badge pill ──────────────────────────────────────────────────────
+        // Appears after 70% of the trace is complete.
+        guard progress >= 0.70 else { return }
+        let alpha  = min(1.0, (progress - 0.70) / 0.30)
         let sym    = SlotSymbol(rawValue: win.symbol) ?? .xrp
         let label  = "\(sym.label) ×\(sym.multiplier)"
         let offset = win.payline.badgeOffset
+        let midPt  = pts[1]
         let center = CGPoint(
-            x: midPt.x + offset.width  * cellSize.width,
-            y: midPt.y + offset.height * cellSize.height
+            x: midPt.x + offset.width  * cW,
+            y: midPt.y + offset.height * cH
         )
-
-        let badgeW = CGFloat(label.count) * 7.2 + 14
-        let badgeH: CGFloat = 18
-        let pill   = Path(roundedRect: CGRect(x: center.x - badgeW / 2,
-                                              y: center.y - badgeH / 2,
-                                              width: badgeW, height: badgeH),
-                          cornerRadius: 9)
-        let bg = Color(red: 0.04, green: 0.02, blue: 0.08)
-        ctx.fill(pill,   with: .color(bg.opacity(0.86 * alpha)))
-        ctx.stroke(pill, with: .color(color.opacity(0.90 * alpha)), style: .init(lineWidth: 1))
-
+        let badgeW = CGFloat(label.count) * 7.6 + 18
+        let badgeH: CGFloat = 20
+        let pill = Path(roundedRect: CGRect(x: center.x - badgeW / 2,
+                                            y: center.y - badgeH / 2,
+                                            width: badgeW, height: badgeH),
+                        cornerRadius: 10)
+        let dark = Color(red: 0.04, green: 0.02, blue: 0.08)
+        ctx.fill(pill,   with: .color(dark.opacity(0.93 * alpha)))
+        ctx.stroke(pill, with: .color(color.opacity(alpha)),
+                   style: .init(lineWidth: 1.2))
         let txt = ctx.resolve(
             Text(label)
                 .font(.system(size: 10, weight: .black, design: .rounded))
@@ -122,11 +138,15 @@ struct SlotPaylineOverlay: View {
 
     // MARK: - Geometry helpers
 
-    private func cellCenter(row: Int, col: Int) -> CGPoint {
-        CGPoint(
-            x: CGFloat(col) * (cellSize.width + reelGap) + cellSize.width  / 2,
-            y: CGFloat(row) *  cellSize.height            + cellSize.height / 2
-        )
+    private func cellRect(row: Int, col: Int, cW: CGFloat, cH: CGFloat) -> CGRect {
+        CGRect(x: CGFloat(col) * (cW + reelGap),
+               y: CGFloat(row) * cH,
+               width: cW, height: cH)
+    }
+
+    private func cellCenter(row: Int, col: Int, cW: CGFloat, cH: CGFloat) -> CGPoint {
+        let r = cellRect(row: row, col: col, cW: cW, cH: cH)
+        return CGPoint(x: r.midX, y: r.midY)
     }
 
     private func partialPath(pts: [CGPoint], L1: Double, L2: Double, drawn: Double) -> Path {
@@ -152,8 +172,8 @@ struct SlotPaylineOverlay: View {
         CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
     }
 
-    private func easeInOut(_ t: Double) -> Double {
-        t < 0.5 ? 2 * t * t : 1 - pow(-2 * t + 2, 2) / 2
+    private func easeOut(_ t: Double) -> Double {
+        1 - pow(1 - max(0.0, min(1.0, t)), 3)
     }
 }
 
@@ -161,31 +181,40 @@ struct SlotPaylineOverlay: View {
 
 #Preview {
     struct PreviewWrapper: View {
-        private let cellSize = CGSize(width: 90, height: 88)
-        private let reelGap:  CGFloat = 8
+        private let reelGap: CGFloat = 8
+
         private let wins: [(payline: SlotPayline, symbol: Int)] = [
+            (payline: .top,      symbol: SlotSymbol.rocket.rawValue),
+            (payline: .diagDown, symbol: SlotSymbol.diamond.rawValue),
             (payline: .middle,   symbol: SlotSymbol.moon.rawValue),
-            (payline: .diagDown, symbol: SlotSymbol.wild.rawValue),
         ]
 
         var body: some View {
             ZStack {
                 Color(red: 0.04, green: 0.02, blue: 0.08).ignoresSafeArea()
 
-                // Ghost reel grid for visual reference
-                HStack(spacing: reelGap) {
-                    ForEach(0..<3, id: \.self) { _ in
-                        RoundedRectangle(cornerRadius: 14)
-                            .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
-                            .frame(width: cellSize.width, height: cellSize.height * 3)
+                GeometryReader { geo in
+                    let cw = (geo.size.width - reelGap * 2) / 3
+                    let ch: CGFloat = 88
+                    ZStack {
+                        HStack(spacing: reelGap) {
+                            ForEach(0..<3, id: \.self) { _ in
+                                RoundedRectangle(cornerRadius: 14)
+                                    .fill(Color(red: 0.06, green: 0.03, blue: 0.12))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 14)
+                                            .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+                                    )
+                                    .frame(width: cw, height: ch * 3)
+                            }
+                        }
+                        SlotPaylineOverlay(wins: wins, reelGap: reelGap)
+                            .frame(width: geo.size.width, height: ch * 3)
                     }
+                    .frame(width: geo.size.width, height: ch * 3)
+                    .position(x: geo.size.width / 2, y: geo.size.height / 2)
                 }
-
-                SlotPaylineOverlay(wins: wins, cellSize: cellSize, reelGap: reelGap)
-                    .frame(
-                        width:  cellSize.width * 3 + reelGap * 2,
-                        height: cellSize.height * 3
-                    )
+                .padding(.horizontal, 24)
             }
         }
     }

@@ -135,12 +135,15 @@ struct TxDetailSheet: View {
     private var gameDetailsSection: some View {
         let k = kind
         switch k {
-        case .gameBet:
+        case .slotBet:
+            if let memo = tx.memoData { slotBetCard(memo: memo) }
+
+        case .rouletteBet:
             if let memo = tx.memoData {
                 let bets = parseBets(memo)
                 let ref  = parseRef(memo)
                 if !bets.isEmpty {
-                    gameCard(title: "GAME BET", icon: "gamecontroller.fill", color: .xuraGold) {
+                    gameCard(title: "ROULETTE BET", icon: k.iconName, color: k.iconColor) {
                         ForEach(Array(bets.enumerated()), id: \.offset) { i, bet in
                             if i > 0 { Divider().background(Color.xuraGlassBorder) }
                             HStack {
@@ -152,31 +155,31 @@ struct TxDetailSheet: View {
                                     .font(.xuraCardTitle)
                                     .foregroundColor(.xuraPink)
                             }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
+                            .padding(.horizontal, 16).padding(.vertical, 10)
                         }
                         if let ref, ref != "0" {
                             Divider().background(Color.xuraGlassBorder)
                             HStack {
-                                Text("Referral")
-                                    .font(.xuraMicro)
-                                    .foregroundColor(.xuraTextTertiary)
+                                Text("Referral").font(.xuraMicro).foregroundColor(.xuraTextTertiary)
                                 Spacer()
-                                Text("#\(ref)")
-                                    .font(.xuraMicro)
-                                    .foregroundColor(.xuraTextTertiary)
+                                Text("#\(ref)").font(.xuraMicro).foregroundColor(.xuraTextTertiary)
                             }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
+                            .padding(.horizontal, 16).padding(.vertical, 10)
                         }
                     }
                 }
             }
 
-        case .gameWin:
+        case .slotWin:
+            if let memo = tx.memoData { slotResultCard(memo: memo, isWin: true) }
+
+        case .slotLose:
+            if let memo = tx.memoData { slotResultCard(memo: memo, isWin: false) }
+
+        case .rouletteWin:
             if let memo = tx.memoData { gameResultCard(memo: memo, isWin: true) }
 
-        case .gameLose:
+        case .rouletteLose:
             if let memo = tx.memoData { gameResultCard(memo: memo, isWin: false) }
 
         case .referralReward:
@@ -201,6 +204,148 @@ struct TxDetailSheet: View {
             EmptyView()
         }
     }
+
+    // MARK: - Slot bet card
+
+    @ViewBuilder
+    private func slotBetCard(memo: String) -> some View {
+        let parts = memo.components(separatedBy: ":")
+        let amt   = parts.count >= 2 ? parts[1] : ""
+        let ref   = parts.count >= 3 ? parts[2] : "0"
+        if !amt.isEmpty {
+            gameCard(title: "SLOT BET", icon: "rectangle.split.3x1", color: .xuraPurple) {
+                HStack {
+                    Text("Bet").font(.xuraCardTitle).foregroundColor(.xuraTextPrimary)
+                    Spacer()
+                    Text("−\(amt) XRP").font(.xuraCardTitle).foregroundColor(.xuraPink)
+                }
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                if ref != "0" {
+                    Divider().background(Color.xuraGlassBorder)
+                    HStack {
+                        Text("Referral").font(.xuraMicro).foregroundColor(.xuraTextTertiary)
+                        Spacer()
+                        Text("#\(ref)").font(.xuraMicro).foregroundColor(.xuraTextTertiary)
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                }
+            }
+        }
+    }
+
+    // MARK: - Slot result card (3×3 reel grid)
+
+    @ViewBuilder
+    private func slotResultCard(memo: String, isWin: Bool) -> some View {
+        let upper    = memo.uppercased()
+        let parts    = upper.components(separatedBy: ":")
+        let stopsStr = parts.count >= 2 ? parts[1] : ""
+        let stopNums = stopsStr.components(separatedBy: ",")
+            .compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+
+        let matrix: [[Int]] = stopNums.count == 3
+            ? SlotReelStrip.buildMatrix(p0: stopNums[0], p1: stopNums[1], p2: stopNums[2])
+            : []
+        let wins: [(payline: SlotPayline, symbol: Int)] = (isWin && !matrix.isEmpty)
+            ? SlotReelStrip.evaluate(matrix: matrix)
+            : []
+        let winCells: Set<String> = Set(wins.flatMap { w in
+            w.payline.cells.map { "\($0.row)-\($0.col)" }
+        })
+
+        let accent: Color = isWin ? .xuraGold : .xuraPurple
+
+        gameCard(title: "SLOT RESULT",
+                 icon: isWin ? "star.fill" : "rectangle.split.3x1",
+                 color: accent) {
+
+            // ── 3×3 symbol grid ──────────────────────────────────────
+            if !matrix.isEmpty {
+                VStack(spacing: 4) {
+                    ForEach(0..<3, id: \.self) { row in
+                        HStack(spacing: 4) {
+                            ForEach(0..<3, id: \.self) { col in
+                                let symId  = matrix[row][col]
+                                let sym    = SlotSymbol(rawValue: symId) ?? .xrp
+                                let isHit  = winCells.contains("\(row)-\(col)")
+                                slotCell(sym: sym, highlighted: isHit)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 14)
+                Divider().background(Color.xuraGlassBorder)
+            }
+
+            // ── Outcome ───────────────────────────────────────────────
+            HStack {
+                Text("Outcome").font(.xuraCardTitle).foregroundColor(.xuraTextPrimary)
+                Spacer()
+                Text(isWin ? "WIN" : "LOST")
+                    .font(.montserrat(14, weight: .bold))
+                    .foregroundColor(accent)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 10)
+
+            // ── Winning lines ─────────────────────────────────────────
+            if !wins.isEmpty {
+                ForEach(wins.indices, id: \.self) { i in
+                    let w   = wins[i]
+                    let sym = SlotSymbol(rawValue: w.symbol) ?? .xrp
+                    Divider().background(Color.xuraGlassBorder)
+                    HStack(spacing: 10) {
+                        Image(systemName: sym.icon)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(sym.color)
+                            .shadow(color: sym.color.opacity(0.6), radius: 4)
+                        Text("\(sym.label)  ×\(sym.multiplier)")
+                            .font(.xuraCardTitle)
+                            .foregroundColor(sym.color)
+                        Spacer()
+                        Text(paylineName(w.payline))
+                            .font(.xuraMicro)
+                            .foregroundColor(.xuraTextTertiary)
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 8)
+                }
+            }
+        }
+    }
+
+    private func slotCell(sym: SlotSymbol, highlighted: Bool) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(highlighted ? sym.color.opacity(0.18) : Color.xuraGlassFill)
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(
+                    highlighted ? sym.color.opacity(0.75) : Color.xuraGlassBorder,
+                    lineWidth: highlighted ? 1.5 : 0.5
+                )
+            VStack(spacing: 3) {
+                Image(systemName: sym.icon)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundColor(sym.color)
+                    .shadow(color: sym.color.opacity(highlighted ? 0.85 : 0.30), radius: highlighted ? 6 : 2)
+                Text(sym.label)
+                    .font(.montserrat(7, weight: .bold))
+                    .foregroundColor(sym.color.opacity(0.7))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 62)
+    }
+
+    private func paylineName(_ payline: SlotPayline) -> String {
+        switch payline {
+        case .middle:   return "Middle line"
+        case .top:      return "Top line"
+        case .bottom:   return "Bottom line"
+        case .diagDown: return "Diagonal ↘"
+        case .diagUp:   return "Diagonal ↗"
+        }
+    }
+
+    // MARK: - Generic game result card
 
     @ViewBuilder
     private func gameResultCard(memo: String, isWin: Bool) -> some View {
