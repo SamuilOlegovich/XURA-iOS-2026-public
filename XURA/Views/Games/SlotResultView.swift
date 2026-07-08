@@ -168,7 +168,7 @@ struct SlotResultView: View {
         guard !Task.isCancelled else { return }
 
         let isWin = pending.isWin
-        isWin ? HapticManager.win() : HapticManager.lose()
+        HapticManager.result(isWin: isWin)
         withAnimation(.spring(response: 0.42, dampingFraction: 0.75)) { phase = .result(isWin) }
 
         if isWin {

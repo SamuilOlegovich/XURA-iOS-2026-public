@@ -381,7 +381,7 @@ struct SlotSpinView: View {
     @MainActor
     private func showResult(_ result: SlotSpinResult) {
         spinResult = result
-        result.isWin ? HapticManager.win() : HapticManager.lose()
+        HapticManager.result(isWin: result.isWin)
         withAnimation(.spring(response: 0.42, dampingFraction: 0.75)) {
             phase = .result(result.isWin)
         }

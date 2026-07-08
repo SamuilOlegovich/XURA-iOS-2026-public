@@ -372,7 +372,7 @@ struct RouletteGameView: View {
         HStack(spacing: 8) {
             ForEach(["0.1", "0.5", "1.0", "2.0", "5.0"], id: \.self) { chip in
                 let active = chipAmount == (Double(chip) ?? 0)
-                Button { chipStr = chip; chipFocused = false } label: {
+                Button { HapticManager.tap(); chipStr = chip; chipFocused = false } label: {
                     Text(chip)
                         .font(.montserrat(12, weight: .semibold))
                         .foregroundColor(.xuraTextPrimary)

@@ -29,6 +29,14 @@ struct HapticManager {
     /// Уведомление: проигрыш
     static func lose()     { notification(.error) }
 
+    /// Мощный финальный удар при раскрытии итога: жёсткий импакт + уведомление через 70мс
+    static func result(isWin: Bool) {
+        impact(.rigid)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.07) {
+            notification(isWin ? .success : .error)
+        }
+    }
+
     // MARK: - AirDrop-style send pattern
 
     /// Паттерн «отправка»: 3 нарастающих тапа → плавный вылет → финальный щелчок.
