@@ -49,7 +49,9 @@ struct HapticManager {
             try engine.start()
 
             var events: [CHHapticEvent] = []
-            let k = Float(UserPrefs.hapticsIntensity)
+            let k: Float = UserPrefs.hapticsIntensity == 1 ? 0.60
+                         : UserPrefs.hapticsIntensity == 3 ? 1.00
+                         : 0.82   // NORMAL
 
             // ── 1. Три нарастающих тапа — «собираем» перед отправкой ──────
             let tapTimes:       [TimeInterval] = [0.00, 0.07, 0.14]
@@ -111,10 +113,16 @@ struct HapticManager {
 
     // MARK: - Private
 
-    private static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
+    // Лестница стилей от мягкого к жёсткому
+    private static let styleLadder: [UIImpactFeedbackGenerator.FeedbackStyle] =
+        [.soft, .light, .medium, .heavy, .rigid]
+
+    private static func impact(_ base: UIImpactFeedbackGenerator.FeedbackStyle) {
         guard UserPrefs.hapticsEnabled else { return }
-        UIImpactFeedbackGenerator(style: style)
-            .impactOccurred(intensity: UserPrefs.hapticsIntensity)
+        let steps = UserPrefs.hapticsIntensity - 1          // 0 = SOFT · 1 = NORMAL · 2 = STRONG
+        let idx   = styleLadder.firstIndex(of: base) ?? 1
+        let boosted = styleLadder[min(idx + steps, styleLadder.count - 1)]
+        UIImpactFeedbackGenerator(style: boosted).impactOccurred(intensity: 1.0)
     }
 
     private static func notification(_ type: UINotificationFeedbackGenerator.FeedbackType) {

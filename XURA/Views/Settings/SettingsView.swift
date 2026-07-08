@@ -24,7 +24,7 @@ struct SettingsView: View {
     private let lockOptions            = [30, 60, 120, 300, 900]
     private let betOptions             = [60, 120, 180, 300]
     private let resultCountdownOptions = [5, 10, 15, 30]
-    private let intensityOptions: [Double] = [0.5, 0.75, 1.0]
+    private let intensityOptions: [Int] = [1, 2, 3]
 
     var body: some View {
         ZStack {
@@ -115,7 +115,7 @@ struct SettingsView: View {
                             pickerRow(title: "HAPTIC INTENSITY",
                                       icon: "waveform.path", color: .xuraGold,
                                       options: intensityOptions, value: $hapticsIntensity,
-                                      label: { v in v < 0.6 ? "SOFT" : v < 0.9 ? "NORMAL" : "STRONG" })
+                                      label: { v in v == 1 ? "SOFT" : v == 2 ? "NORMAL" : "STRONG" })
                                 .onChange(of: hapticsIntensity) { _, v in
                                     UserPrefs.hapticsIntensity = v
                                     HapticManager.tap()
