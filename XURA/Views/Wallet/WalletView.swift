@@ -93,6 +93,7 @@ struct WalletView: View {
         let delays: [Double] = [0.24, 0.12, 0.00]
         for i in 0..<3 {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05 + delays[i]) {
+                HapticManager.tap()
                 withAnimation(.spring(response: 0.48, dampingFraction: 0.72)) {
                     btnOffset[i]  = 0
                     btnOpacity[i] = 1

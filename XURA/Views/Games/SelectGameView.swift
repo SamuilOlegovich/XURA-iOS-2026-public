@@ -182,6 +182,7 @@ struct SelectGameView: View {
         let delays: [Double] = [0.42, 0.28, 0.14, 0.00]
         for i in 0..<4 {
             DispatchQueue.main.asyncAfter(deadline: .now() + delays[i]) {
+                HapticManager.tap()
                 withAnimation(.spring(response: 0.48, dampingFraction: 0.72)) {
                     btnOffset[i]  = 0
                     btnOpacity[i] = 1
