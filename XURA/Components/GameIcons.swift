@@ -12,7 +12,6 @@ struct RouletteWheelIcon: View {
                         Color(red:0.75,green:0.06,blue:0.06), Color(white:0.07),
                         Color(red:0.75,green:0.06,blue:0.06), Color(white:0.07),
                         Color(red:0.75,green:0.06,blue:0.06), Color(white:0.07),
-                        .green,
                         Color(red:0.75,green:0.06,blue:0.06), Color(white:0.07),
                         Color(red:0.75,green:0.06,blue:0.06), Color(white:0.07),
                         Color(red:0.75,green:0.06,blue:0.06), Color(white:0.07),
@@ -87,22 +86,22 @@ struct NumberGuessIcon: View {
             RoundedRectangle(cornerRadius: 10)
                 .fill(
                     LinearGradient(
-                        colors: [Color.xuraCyan.opacity(0.28), Color.xuraCyan.opacity(0.07)],
+                        colors: [Color.xuraCyan.opacity(0.32), Color.xuraCyan.opacity(0.10)],
                         startPoint: .topLeading, endPoint: .bottomTrailing
                     )
                 )
-                .frame(width: 42, height: 52)
+                .frame(width: 50, height: 52)
                 .overlay(
                     RoundedRectangle(cornerRadius: 10)
                         .strokeBorder(
                             LinearGradient(
-                                colors: [Color.xuraCyan, Color.xuraCyan.opacity(0.35)],
+                                colors: [Color.xuraCyan, Color.xuraCyan.opacity(0.45)],
                                 startPoint: .top, endPoint: .bottom
                             ),
-                            lineWidth: 1.8
+                            lineWidth: 2
                         )
                 )
-                .shadow(color: Color.xuraCyan.opacity(0.45), radius: 10)
+                .shadow(color: Color.xuraCyan.opacity(0.75), radius: 16)
 
             // "?" glyph with gradient
             Text("?")
@@ -113,20 +112,20 @@ struct NumberGuessIcon: View {
                         startPoint: .top, endPoint: .bottom
                     )
                 )
-                .shadow(color: Color.xuraCyan, radius: 5)
+                .shadow(color: Color.xuraCyan, radius: 8)
 
             // Top-right sparkle
             Image(systemName: "sparkle")
                 .font(.system(size: 9, weight: .bold))
-                .foregroundColor(Color.xuraCyan.opacity(0.9))
-                .shadow(color: Color.xuraCyan, radius: 3)
-                .offset(x: 17, y: -20)
+                .foregroundColor(Color.xuraCyan)
+                .shadow(color: Color.xuraCyan, radius: 5)
+                .offset(x: 21, y: -20)
 
             // Bottom-left dot
             Circle()
-                .fill(Color.xuraCyan.opacity(0.55))
+                .fill(Color.xuraCyan.opacity(0.75))
                 .frame(width: 4, height: 4)
-                .offset(x: -16, y: 19)
+                .offset(x: -20, y: 19)
         }
     }
 }
@@ -201,13 +200,13 @@ struct SlotMachineIcon: View {
                         RoundedRectangle(cornerRadius: 10)
                             .strokeBorder(
                                 LinearGradient(
-                                    colors: [Color.xuraGold, Color.xuraGold.opacity(0.4)],
+                                    colors: [Color.xuraPurple, Color.xuraPurple.opacity(0.4)],
                                     startPoint: .top, endPoint: .bottom
                                 ),
                                 lineWidth: 2
                             )
                     )
-                    .shadow(color: Color.purple.opacity(0.65), radius: 8)
+                    .shadow(color: Color.xuraPurple.opacity(0.65), radius: 8)
 
                 // Three reel windows
                 HStack(spacing: 3) {
@@ -222,18 +221,18 @@ struct SlotMachineIcon: View {
             VStack(spacing: 0) {
                 Circle()
                     .fill(RadialGradient(
-                        colors: [.white, Color.xuraPink],
+                        colors: [.white, Color.xuraPurple],
                         center: .topLeading, startRadius: 0, endRadius: 5
                     ))
                     .frame(width: 8, height: 8)
-                    .shadow(color: Color.xuraPink, radius: 4)
+                    .shadow(color: Color.xuraPurple, radius: 4)
                 Capsule()
                     .fill(LinearGradient(
-                        colors: [Color.xuraGold, Color.xuraGold.opacity(0.5)],
+                        colors: [Color.xuraPurple, Color.xuraPurple.opacity(0.5)],
                         startPoint: .top, endPoint: .bottom
                     ))
                     .frame(width: 3, height: 20)
-                    .shadow(color: Color.xuraGold.opacity(0.4), radius: 2)
+                    .shadow(color: Color.xuraPurple.opacity(0.5), radius: 2)
             }
             .offset(y: -6)
         }

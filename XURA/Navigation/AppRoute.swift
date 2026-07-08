@@ -31,11 +31,13 @@ enum AppRoute: Hashable {
     case numberGame
     case rouletteGame
     case slotGame
+    case slotSpin(bet: Double)
     case win(message: String)
     case lost(message: String)
     case rulesColor
     case rulesNumber
     case rulesRoulette
+    case rulesSlot
 
     // Referral
     case referral
@@ -50,9 +52,10 @@ enum AppRoute: Hashable {
 
     func hash(into hasher: inout Hasher) {
         switch self {
-        case .win(let m):  hasher.combine("win");  hasher.combine(m)
-        case .lost(let m): hasher.combine("lost"); hasher.combine(m)
-        default:           hasher.combine(String(describing: self))
+        case .win(let m):       hasher.combine("win");      hasher.combine(m)
+        case .lost(let m):      hasher.combine("lost");     hasher.combine(m)
+        case .slotSpin(let b):  hasher.combine("slotSpin"); hasher.combine(b)
+        default:                hasher.combine(String(describing: self))
         }
     }
 

@@ -46,9 +46,17 @@ struct RootView: View {
                         if let result = coordinator.pendingGameResult {
                             GameResultOverlay(result: result)
                                 .environment(coordinator)
+                                .zIndex(1)
+                        }
+                        if coordinator.pendingSlotResult != nil {
+                            SlotResultView()
+                                .environment(coordinator)
+                                .zIndex(2)
+                                .transition(.opacity)
                         }
                     }
                     .animation(.easeInOut(duration: 0.35), value: coordinator.pendingGameResult)
+                    .animation(.easeInOut(duration: 0.35), value: coordinator.pendingSlotResult)
                 }
             }
         }
@@ -86,12 +94,16 @@ struct RootView: View {
             RouletteGameView()
         case .slotGame:
             SlotGameView()
+        case .slotSpin(let bet):
+            SlotSpinView(bet: bet)
         case .rulesColor:
             RulesColorView()
         case .rulesNumber:
             RulesNumberView()
         case .rulesRoulette:
             RulesRouletteView()
+        case .rulesSlot:
+            RulesSlotView()
         case .changePassword:
             ChangePasswordView()
         case .selectLanguage:

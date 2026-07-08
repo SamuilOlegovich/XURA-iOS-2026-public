@@ -6,6 +6,7 @@ struct XuraCardButton: View {
     let systemIcon: String
     let color: Color
     var glowDelay: Double = 0
+    var iconSize: CGFloat = 22
     let action: () -> Void
 
     @State private var pulsing = false
@@ -30,7 +31,7 @@ struct XuraCardButton: View {
                         .stroke(color.opacity(pulsing ? 0.50 : 0.22), lineWidth: 1)
                         .frame(width: 54, height: 54)
                     Image(systemName: systemIcon)
-                        .font(.system(size: 22, weight: .medium))
+                        .font(.system(size: iconSize, weight: .medium))
                         .foregroundColor(color)
                         .scaleEffect(pulsing ? 1.10 : 0.96)
                 }

@@ -8,12 +8,16 @@ struct NetworkConfig {
 
     private static let defaultServerColorRoulette = "rGrEJZaBFYhPGuyM7NiJbJw2yXVB9vJHah"
     private static let defaultServerNumber        = "rfcMxSEz4JP8zj65LU5Nw9hKfpEaD6Ss9"
+    private static let defaultServerSlot          = "rXURASlotMachineServerXXXXXXXXXXXX"
 
     static var serverColorRoulette: String {
         UserPrefs.customGameServer ?? defaultServerColorRoulette
     }
     static var serverNumber: String {
         UserPrefs.customGameServer ?? defaultServerNumber
+    }
+    static var serverSlot: String {
+        UserPrefs.customGameServer ?? defaultServerSlot
     }
 
     static let xrpReserve: Decimal = 10
