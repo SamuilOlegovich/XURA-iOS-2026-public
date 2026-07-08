@@ -131,4 +131,12 @@ struct UserPrefs {
               : UserDefaults.standard.bool(forKey: PrefsKeys.hapticsEnabled) }
         set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.hapticsEnabled) }
     }
+
+    // 0.5 = SOFT · 0.75 = NORMAL · 1.0 = STRONG (default)
+    static var hapticsIntensity: Double {
+        get { UserDefaults.standard.object(forKey: PrefsKeys.hapticsIntensity) == nil
+              ? 1.0
+              : UserDefaults.standard.double(forKey: PrefsKeys.hapticsIntensity) }
+        set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.hapticsIntensity) }
+    }
 }

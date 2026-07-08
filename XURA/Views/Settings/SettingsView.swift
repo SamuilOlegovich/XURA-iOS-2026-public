@@ -7,7 +7,8 @@ struct SettingsView: View {
     @State private var showTrialRow    = !UserPrefs.isLiveMode
     @State private var biometricOn     = UserPrefs.biometricEnabled
     @State private var soundOn         = UserPrefs.soundEnabled
-    @State private var hapticsOn       = UserPrefs.hapticsEnabled
+    @State private var hapticsOn        = UserPrefs.hapticsEnabled
+    @State private var hapticsIntensity = UserPrefs.hapticsIntensity
     @State private var animationsOn    = UserPrefs.animationsEnabled
     @State private var trialBalance    = UserPrefs.trialBalance
     @State private var lockTimeout     = UserPrefs.lockTimeout
@@ -23,6 +24,7 @@ struct SettingsView: View {
     private let lockOptions            = [30, 60, 120, 300, 900]
     private let betOptions             = [60, 120, 180, 300]
     private let resultCountdownOptions = [5, 10, 15, 30]
+    private let intensityOptions: [Double] = [0.5, 0.75, 1.0]
 
     var body: some View {
         ZStack {
@@ -107,6 +109,18 @@ struct SettingsView: View {
                                   icon: hapticsOn ? "hand.tap.fill" : "hand.raised.slash.fill",
                                   color: .xuraGold, value: $hapticsOn)
                             .onChange(of: hapticsOn) { _, v in UserPrefs.hapticsEnabled = v }
+
+                        if hapticsOn {
+                            cardDivider
+                            pickerRow(title: "HAPTIC INTENSITY",
+                                      icon: "waveform.path", color: .xuraGold,
+                                      options: intensityOptions, value: $hapticsIntensity,
+                                      label: { v in v < 0.6 ? "SOFT" : v < 0.9 ? "NORMAL" : "STRONG" })
+                                .onChange(of: hapticsIntensity) { _, v in
+                                    UserPrefs.hapticsIntensity = v
+                                    HapticManager.tap()
+                                }
+                        }
 
                         cardDivider
 

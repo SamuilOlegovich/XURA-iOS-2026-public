@@ -49,10 +49,11 @@ struct HapticManager {
             try engine.start()
 
             var events: [CHHapticEvent] = []
+            let k = Float(UserPrefs.hapticsIntensity)
 
             // ── 1. Три нарастающих тапа — «собираем» перед отправкой ──────
             let tapTimes:       [TimeInterval] = [0.00, 0.07, 0.14]
-            let tapIntensities: [Float]        = [0.35, 0.55, 0.78]
+            let tapIntensities: [Float]        = [0.35 * k, 0.55 * k, 0.78 * k]
             let tapSharpness:   [Float]        = [0.50, 0.60, 0.72]
             for i in 0..<3 {
                 events.append(CHHapticEvent(
@@ -69,7 +70,7 @@ struct HapticManager {
             events.append(CHHapticEvent(
                 eventType: .hapticContinuous,
                 parameters: [
-                    CHHapticEventParameter(parameterID: .hapticIntensity, value: 1.0),
+                    CHHapticEventParameter(parameterID: .hapticIntensity, value: 1.0 * k),
                     CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.04)
                 ],
                 relativeTime: 0.21,
@@ -90,7 +91,7 @@ struct HapticManager {
             events.append(CHHapticEvent(
                 eventType: .hapticTransient,
                 parameters: [
-                    CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.75),
+                    CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.75 * k),
                     CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.95)
                 ],
                 relativeTime: 0.72
@@ -112,7 +113,8 @@ struct HapticManager {
 
     private static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
         guard UserPrefs.hapticsEnabled else { return }
-        UIImpactFeedbackGenerator(style: style).impactOccurred()
+        UIImpactFeedbackGenerator(style: style)
+            .impactOccurred(intensity: UserPrefs.hapticsIntensity)
     }
 
     private static func notification(_ type: UINotificationFeedbackGenerator.FeedbackType) {
