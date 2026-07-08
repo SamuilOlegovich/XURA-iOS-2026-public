@@ -95,7 +95,10 @@ struct SelectGameView: View {
         icon: Icon,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
+        Button {
+            HapticManager.tap()
+            action()
+        } label: {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
@@ -179,14 +182,20 @@ struct SelectGameView: View {
         let delays: [Double] = [0.42, 0.28, 0.14, 0.00]
         for i in 0..<4 {
             DispatchQueue.main.asyncAfter(deadline: .now() + delays[i]) {
+                HapticManager.tap()
                 withAnimation(.spring(response: 0.48, dampingFraction: 0.72)) {
                     btnOffset[i]  = 0
                     btnOpacity[i] = 1
                 }
             }
         }
+        // Logo pop-in at t=0.95
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.95) {
+            HapticManager.tap()
+        }
         // Title + badge: after ALL button springs settle (~1.65s) — gentle fade-drift up
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.65) {
+            HapticManager.tap()
             withAnimation(.easeInOut(duration: 0.75)) {
                 titleOpacity = 1
                 titleOffset  = 0
@@ -213,6 +222,7 @@ struct SelectGameView: View {
         // Button snaps up (like being hit from below), then falls back with spring overshoot.
         // Next button starts jumping when this one is at its peak — billiard chain effect.
         func jump(_ i: Int) {
+            HapticManager.jump()
             // Phase 1: quick snap upward
             withAnimation(.spring(response: 0.14, dampingFraction: 0.82)) {
                 btnNudge[i] = -22
@@ -245,6 +255,7 @@ struct SelectGameView: View {
         try? await Task.sleep(nanoseconds: 100_000_000)
         guard !Task.isCancelled else { return }
 
+        HapticManager.jump()
         withAnimation(.spring(response: 0.14, dampingFraction: 0.78)) { logoNudgeY = -18 }
         try? await Task.sleep(nanoseconds: 120_000_000)
         guard !Task.isCancelled else { return }

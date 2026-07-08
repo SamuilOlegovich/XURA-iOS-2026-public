@@ -144,6 +144,7 @@ struct SlotGameView: View {
         HStack(spacing: 8) {
             ForEach(["0.1", "0.5", "1.0", "2.0", "5.0"], id: \.self) { chip in
                 Button {
+                    HapticManager.tap()
                     amountStr     = chip
                     amountFocused = false
                 } label: {
@@ -205,6 +206,7 @@ struct SlotGameView: View {
 
     private func tapSpin() {
         guard canSpin else { return }
+        HapticManager.spin()
         if UserPrefs.isLiveMode && UserPrefs.confirmBetGame {
             showPasswordConfirm = true
         } else {

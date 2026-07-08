@@ -18,6 +18,7 @@ struct SlotSpinView: View {
 
     @State private var _spinTask:      Task<Void, Never>?
     @State private var _countdownTask: Task<Void, Never>?
+    @State private var _tickTask:      Task<Void, Never>?
 
     private let reelGap:   CGFloat = 8
     private let reelCellH: CGFloat = 88
@@ -111,6 +112,13 @@ struct SlotSpinView: View {
             centerReel.startFast()
             rightReel.startFast()
             _spinTask = Task { await runSpin() }
+            _tickTask = Task { @MainActor in
+                while true {
+                    guard case .spinning = phase, !Task.isCancelled else { break }
+                    HapticManager.spinTick()
+                    try? await Task.sleep(for: .milliseconds(350))
+                }
+            }
         }
         .onDisappear { cleanup() }
     }
@@ -344,12 +352,15 @@ struct SlotSpinView: View {
         let o2 = SlotReelStrip.buildVisualOrder(top: m[0][2], mid: m[1][2], bot: m[2][2])
 
         await leftReel.stop(newVisualOrder: o0)
+        HapticManager.reelStop()
         try? await Task.sleep(for: .milliseconds(400))
         guard !Task.isCancelled else { return }
         await centerReel.stop(newVisualOrder: o1)
+        HapticManager.reelStop()
         try? await Task.sleep(for: .milliseconds(400))
         guard !Task.isCancelled else { return }
         await rightReel.stop(newVisualOrder: o2)
+        HapticManager.reelStop()
         try? await Task.sleep(for: .milliseconds(200))
         guard !Task.isCancelled else { return }
 
@@ -370,6 +381,7 @@ struct SlotSpinView: View {
     @MainActor
     private func showResult(_ result: SlotSpinResult) {
         spinResult = result
+        HapticManager.result(isWin: result.isWin)
         withAnimation(.spring(response: 0.42, dampingFraction: 0.75)) {
             phase = .result(result.isWin)
         }
@@ -457,6 +469,7 @@ struct SlotSpinView: View {
     private func cleanup() {
         _spinTask?.cancel()
         _countdownTask?.cancel()
+        _tickTask?.cancel()
         liveWaiting = false
         winLines    = []
         leftReel.cancelSpin()

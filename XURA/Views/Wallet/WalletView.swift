@@ -93,13 +93,19 @@ struct WalletView: View {
         let delays: [Double] = [0.24, 0.12, 0.00]
         for i in 0..<3 {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05 + delays[i]) {
+                HapticManager.tap()
                 withAnimation(.spring(response: 0.48, dampingFraction: 0.72)) {
                     btnOffset[i]  = 0
                     btnOpacity[i] = 1
                 }
             }
         }
+        // Logo pop-in at t=0.80
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.80) {
+            HapticManager.tap()
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.65) {
+            HapticManager.tap()
             withAnimation(.easeInOut(duration: 0.75)) {
                 balanceOpacity = 1
                 balanceOffset  = 0

@@ -11,7 +11,7 @@ struct InfoView: View {
         ZStack {
             Color.xuraBlack.ignoresSafeArea()
             ScrollView {
-                VStack(spacing: 0) {
+                LazyVStack(spacing: 0) {
                     XuraLogo(size: 100)
                         .padding(.top, 32)
                     Text("Non-custodial XRP Wallet + Blockchain Games")
@@ -103,6 +103,7 @@ struct InfoView: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .xuraGlassCard()
+        .onAppear { HapticManager.tap() }
     }
 
     private func handleVersionTap() {

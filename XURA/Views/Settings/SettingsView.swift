@@ -7,6 +7,8 @@ struct SettingsView: View {
     @State private var showTrialRow    = !UserPrefs.isLiveMode
     @State private var biometricOn     = UserPrefs.biometricEnabled
     @State private var soundOn         = UserPrefs.soundEnabled
+    @State private var hapticsOn        = UserPrefs.hapticsEnabled
+    @State private var hapticsIntensity = UserPrefs.hapticsIntensity
     @State private var animationsOn    = UserPrefs.animationsEnabled
     @State private var trialBalance    = UserPrefs.trialBalance
     @State private var lockTimeout     = UserPrefs.lockTimeout
@@ -22,12 +24,13 @@ struct SettingsView: View {
     private let lockOptions            = [30, 60, 120, 300, 900]
     private let betOptions             = [60, 120, 180, 300]
     private let resultCountdownOptions = [5, 10, 15, 30]
+    private let intensityOptions: [Int] = [1, 2, 3]
 
     var body: some View {
         ZStack {
             Color.xuraBlack.ignoresSafeArea()
             ScrollView {
-                VStack(spacing: 16) {
+                LazyVStack(spacing: 16) {
                     // GAME
                     sectionCard("GAME", icon: "gamecontroller.fill", color: .xuraCyan, tapHeader: true) {
                         toggleRow(title: "LIVE MODE",
@@ -98,6 +101,26 @@ struct SettingsView: View {
                                   icon: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill",
                                   color: .xuraGold, value: $soundOn)
                             .onChange(of: soundOn) { _, v in UserPrefs.soundEnabled = v }
+
+                        cardDivider
+
+                        toggleRow(title: "HAPTICS",
+                                  subtitle: hapticsOn ? "Vibration on game actions" : "No vibration",
+                                  icon: hapticsOn ? "hand.tap.fill" : "hand.raised.slash.fill",
+                                  color: .xuraGold, value: $hapticsOn)
+                            .onChange(of: hapticsOn) { _, v in UserPrefs.hapticsEnabled = v }
+
+                        if hapticsOn {
+                            cardDivider
+                            pickerRow(title: "HAPTIC INTENSITY",
+                                      icon: "waveform.path", color: .xuraGold,
+                                      options: intensityOptions, value: $hapticsIntensity,
+                                      label: { v in v == 1 ? "SOFT" : v == 2 ? "NORMAL" : "STRONG" })
+                                .onChange(of: hapticsIntensity) { _, v in
+                                    UserPrefs.hapticsIntensity = v
+                                    HapticManager.tap()
+                                }
+                        }
 
                         cardDivider
 
@@ -227,6 +250,7 @@ struct SettingsView: View {
         .background(Color.xuraGlassFill)
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.xuraGlassBorder, lineWidth: 1))
+        .onAppear { HapticManager.tap() }
     }
 
     // MARK: - Row helpers
@@ -249,7 +273,7 @@ struct SettingsView: View {
 
     private func settingsRow(title: String, subtitle: String, icon: String,
                              color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button(action: { HapticManager.tap(); action() }) {
             HStack(spacing: 16) {
                 Image(systemName: icon).frame(width: 24).foregroundColor(color)
                 VStack(alignment: .leading, spacing: 2) {

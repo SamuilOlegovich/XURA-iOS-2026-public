@@ -319,12 +319,14 @@ struct RouletteGameView: View {
         chipFocused = false
         withAnimation(.easeInOut(duration: 0.12)) {
             if bets[code] != nil {
+                HapticManager.tap()
                 _ = bets.removeValue(forKey: code)
             } else {
                 guard chipAmount >= 0.1 else { errorMsg = "Set chip ≥ 0.1 XRP"; return }
                 guard totalBet + chipAmount <= 100 else { errorMsg = "Max total 100 XRP"; return }
                 errorMsg = ""
                 bets[code] = chipAmount
+                HapticManager.bet()
             }
         }
     }
@@ -370,7 +372,7 @@ struct RouletteGameView: View {
         HStack(spacing: 8) {
             ForEach(["0.1", "0.5", "1.0", "2.0", "5.0"], id: \.self) { chip in
                 let active = chipAmount == (Double(chip) ?? 0)
-                Button { chipStr = chip; chipFocused = false } label: {
+                Button { HapticManager.tap(); chipStr = chip; chipFocused = false } label: {
                     Text(chip)
                         .font(.montserrat(12, weight: .semibold))
                         .foregroundColor(.xuraTextPrimary)
@@ -452,6 +454,7 @@ struct RouletteGameView: View {
     }
 
     private func tapSpin() {
+        HapticManager.spin()
         if UserPrefs.isLiveMode && UserPrefs.confirmBetGame {
             showPasswordConfirm = true
         } else {

@@ -24,4 +24,6 @@ enum PrefsKeys {
     static let confirmSendWallet   = "xura_confirm_send_wallet"
     static let confirmBetGame      = "xura_confirm_bet_game"
     static let resultCountdown     = "xura_result_countdown"
+    static let hapticsEnabled      = "xura_haptics_enabled"
+    static let hapticsIntensity    = "xura_haptics_intensity"
 }

@@ -248,7 +248,8 @@ struct TransactionHistoryView: View {
                             .listRowBackground(TxKind.classify(tx).rowBackground)
                             .listRowSeparatorTint(Color.xuraGlassBorder)
                             .contentShape(Rectangle())
-                            .onTapGesture { selectedTx = tx }
+                            .onAppear { HapticManager.tap() }
+                            .onTapGesture { HapticManager.tap(); selectedTx = tx }
                     }
                     .listStyle(.plain)
                     .refreshable { await load() }

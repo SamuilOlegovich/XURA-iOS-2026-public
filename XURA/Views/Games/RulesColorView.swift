@@ -7,7 +7,7 @@ struct RulesColorView: View {
         ZStack {
             Color.xuraBlack.ignoresSafeArea()
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     // Icon
                     HStack {
                         Spacer()
@@ -81,6 +81,7 @@ func rulesSection(title: String, color: Color, @ViewBuilder content: () -> some 
     .padding(16)
     .frame(maxWidth: .infinity, alignment: .leading)
     .xuraGlassCard()
+    .onAppear { HapticManager.tap() }
 }
 
 func ruleItem(_ text: String) -> some View {

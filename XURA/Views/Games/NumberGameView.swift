@@ -195,7 +195,7 @@ struct NumberGameView: View {
         let isSelected = selectedNumber == n
         let accent: Color = isRed ? .xuraPink : .xuraCyan
 
-        Button { withAnimation(.spring(response: 0.2)) { selectedNumber = n; amountFocused = false } } label: {
+        Button { HapticManager.tap(); withAnimation(.spring(response: 0.2)) { selectedNumber = n; amountFocused = false } } label: {
             Text("\(n)")
                 .font(.montserrat(12, weight: .bold))
                 .foregroundColor(isSelected ? .xuraBlack : .white)
@@ -262,7 +262,7 @@ struct NumberGameView: View {
     private var chipRow: some View {
         HStack(spacing: 8) {
             ForEach(["0.1", "0.5", "1.0", "2.0", "5.0"], id: \.self) { chip in
-                Button { amountStr = chip; amountFocused = false } label: {
+                Button { HapticManager.tap(); amountStr = chip; amountFocused = false } label: {
                     Text(chip)
                         .font(.montserrat(12, weight: .semibold))
                         .foregroundColor(.xuraTextPrimary)
@@ -310,6 +310,7 @@ struct NumberGameView: View {
     }
 
     private func tapBet() {
+        HapticManager.spin()
         if UserPrefs.isLiveMode && UserPrefs.confirmBetGame {
             showPasswordConfirm = true
         } else {

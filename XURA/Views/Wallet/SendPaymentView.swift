@@ -302,6 +302,7 @@ struct SendPaymentView: View {
             toAddress       = ""
             amountStr       = ""
             tagStr          = ""
+            HapticManager.send()
             withAnimation { showSentOverlay = true }
         } catch {
             errorMsg = error.localizedDescription

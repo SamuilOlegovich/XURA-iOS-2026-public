@@ -121,6 +121,7 @@ struct WinView: View {
                         systemIcon: "gamecontroller.fill",
                         color: .xuraGold
                     ) {
+                        HapticManager.tap()
                         countdownTask?.cancel()
                         onBack()
                     }
@@ -133,6 +134,7 @@ struct WinView: View {
         }
         .navigationBarBackButtonHidden(true)
         .onAppear {
+            HapticManager.win()
             let animated = UserPrefs.animationsEnabled
             if animated {
                 withAnimation(.spring(response: 0.45, dampingFraction: 0.80)) {
