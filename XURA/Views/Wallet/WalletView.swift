@@ -100,7 +100,12 @@ struct WalletView: View {
                 }
             }
         }
+        // Logo pop-in at t=0.80
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.80) {
+            HapticManager.tap()
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.65) {
+            HapticManager.tap()
             withAnimation(.easeInOut(duration: 0.75)) {
                 balanceOpacity = 1
                 balanceOffset  = 0

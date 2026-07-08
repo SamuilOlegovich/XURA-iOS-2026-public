@@ -189,8 +189,13 @@ struct SelectGameView: View {
                 }
             }
         }
+        // Logo pop-in at t=0.95
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.95) {
+            HapticManager.tap()
+        }
         // Title + badge: after ALL button springs settle (~1.65s) — gentle fade-drift up
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.65) {
+            HapticManager.tap()
             withAnimation(.easeInOut(duration: 0.75)) {
                 titleOpacity = 1
                 titleOffset  = 0
