@@ -16,9 +16,10 @@ struct SlotResultView: View {
 
     @State private var _revealTask:    Task<Void, Never>?
     @State private var _countdownTask: Task<Void, Never>?
+    @State private var _tickTask:      Task<Void, Never>?
 
-    private let cellSize = CGSize(width: 90, height: 88)
-    private let reelGap:  CGFloat = 8
+    private let reelCellH: CGFloat = 88
+    private let reelGap:   CGFloat = 8
 
     private enum RevealPhase { case spinning, result(Bool) }
     private var isResult: Bool { if case .result = phase { return true }; return false }
@@ -26,11 +27,11 @@ struct SlotResultView: View {
     // MARK: - Body
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .top) {
             Color.xuraBlack.opacity(0.97).ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Close button
+                // ── Top bar (54pt — same height as nav bar in SlotSpinView) ────
                 HStack {
                     Spacer()
                     Button { HapticManager.tap(); dismiss() } label: {
@@ -38,44 +39,70 @@ struct SlotResultView: View {
                             .font(.system(size: 26))
                             .foregroundColor(.xuraTextTertiary)
                     }
-                    .padding(.trailing, 24).padding(.top, 20)
+                    .padding(.trailing, 24)
                 }
+                .frame(height: 54)
 
-                Spacer()
-
-                // Reel grid + overlay
-                ZStack {
+                // ── Reel grid — same size and position as SlotSpinView ─────────
+                GeometryReader { geo in
+                    let cw = (geo.size.width - reelGap * 2) / 3
                     HStack(spacing: reelGap) {
-                        SlotReelView(vm: leftReel)
-                        SlotReelView(vm: centerReel)
-                        SlotReelView(vm: rightReel)
+                        SlotReelView(vm: leftReel,   reelW: cw)
+                        SlotReelView(vm: centerReel, reelW: cw)
+                        SlotReelView(vm: rightReel,  reelW: cw)
                     }
-                    if !winLines.isEmpty {
-                        SlotPaylineOverlay(wins: winLines, reelGap: reelGap)
-                            .frame(
-                                width:  cellSize.width * 3 + reelGap * 2,
-                                height: cellSize.height * 3
-                            )
-                    }
+                    .frame(width: geo.size.width, height: reelCellH * 3)
                 }
-                .padding(.horizontal, 20)
+                .frame(height: reelCellH * 3)
+                .padding(.horizontal, 24)
 
-                Spacer()
-
-                // Result panel
+                // ── Below reels ───────────────────────────────────────────────
                 if case .result(let win) = phase {
-                    resultPanel(win: win)
-                        .padding(.bottom, 32)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    resultHeader(win: win)
+                        .padding(.top, 20)
+                        .padding(.horizontal, 24)
+
+                    Spacer()
+
+                    XuraCardButton(
+                        title: "BACK TO GAMES",
+                        subtitle: "Returning in \(countdown)s",
+                        systemIcon: "gamecontroller.fill",
+                        color: .xuraGold
+                    ) {
+                        HapticManager.tap()
+                        _countdownTask?.cancel()
+                        goToGames()
+                    }
+                    .padding(.bottom, 24)
+                    .transition(.asymmetric(
+                        insertion: .move(edge: .bottom).combined(with: .opacity),
+                        removal:   .move(edge: .bottom).combined(with: .opacity)
+                    ))
                 } else {
-                    Text("Revealing result…")
-                        .font(.xuraMicro).tracking(1.0)
-                        .foregroundColor(.xuraTextTertiary)
-                        .padding(.bottom, 32)
+                    Spacer(minLength: 16)
+
+                    VStack(spacing: 14) {
+                        Text("Revealing result…")
+                            .font(.xuraMicro).tracking(1.0)
+                            .foregroundColor(.xuraTextTertiary)
+
+                        Button { HapticManager.tap(); dismiss() } label: {
+                            Text("SKIP")
+                                .font(.montserrat(13, weight: .semibold))
+                                .foregroundColor(.xuraTextTertiary)
+                                .padding(.horizontal, 32)
+                                .padding(.vertical, 12)
+                                .background(Color.xuraGlassFill)
+                                .clipShape(Capsule())
+                                .overlay(Capsule().strokeBorder(Color.xuraGlassBorder, lineWidth: 0.5))
+                        }
+                    }
+                    .padding(.bottom, 32)
                 }
             }
 
-            // Particles
+            // ── Particles ──────────────────────────────────────────────────────
             if case .result(let win) = phase {
                 Group {
                     if win { ConfettiView() } else { DefeatParticlesView() }
@@ -83,50 +110,69 @@ struct SlotResultView: View {
                 .allowsHitTesting(false)
                 .ignoresSafeArea()
             }
+
+            // ── Payline overlay (topmost so particles don't cover it) ──────────
+            if !winLines.isEmpty {
+                VStack(spacing: 0) {
+                    Spacer().frame(height: 54)
+                    GeometryReader { geo in
+                        SlotPaylineOverlay(wins: winLines, reelGap: reelGap)
+                            .frame(width: geo.size.width, height: reelCellH * 3)
+                    }
+                    .frame(height: reelCellH * 3)
+                    .padding(.horizontal, 24)
+                    Spacer()
+                }
+                .allowsHitTesting(false)
+            }
         }
         .animation(.spring(response: 0.42, dampingFraction: 0.75), value: isResult)
-        .onAppear { startRevealSequence() }
+        .onAppear {
+            leftReel.startFast()
+            centerReel.startFast()
+            rightReel.startFast()
+            HapticManager.spin()
+            startRevealSequence()
+            _tickTask = Task { @MainActor in
+                while true {
+                    guard case .spinning = phase, !Task.isCancelled else { break }
+                    HapticManager.spinTick()
+                    try? await Task.sleep(for: .milliseconds(350))
+                }
+            }
+        }
         .onDisappear { cancelTasks() }
     }
 
-    // MARK: - Result panel
+    // MARK: - Result header (text only — button is pinned to bottom of VStack)
 
-    private func resultPanel(win: Bool) -> some View {
+    private func resultHeader(win: Bool) -> some View {
         let pending = coordinator.pendingSlotResult
-
-        return VStack(spacing: 14) {
-            VStack(spacing: 6) {
-                if win {
-                    Text("VICTORY")
-                        .font(.montserrat(30, weight: .bold))
-                        .foregroundStyle(LinearGradient.xuraSignature)
-                    if let payout = pending?.payout, payout > 0 {
-                        Text("+\(formatXRPBalance(Decimal(payout)))")
-                            .font(.montserrat(15, weight: .semibold))
-                            .foregroundColor(.xuraGold)
-                    }
-                } else {
-                    Text("DEFEAT")
-                        .font(.montserrat(30, weight: .bold))
-                        .foregroundStyle(LinearGradient.xuraLost)
-                    Text("Better luck next time")
-                        .font(.xuraBody)
-                        .foregroundColor(.xuraTextTertiary)
+        return VStack(spacing: 6) {
+            if win {
+                Text("VICTORY")
+                    .font(.montserrat(42, weight: .bold))
+                    .foregroundStyle(LinearGradient.xuraSignature)
+                if let payout = pending?.payout, payout > 0 {
+                    Text("+\(formatXRPBalance(Decimal(payout)))")
+                        .font(.montserrat(22, weight: .bold))
+                        .foregroundStyle(LinearGradient.xuraWin)
                 }
-            }
-            .padding(.horizontal, 24)
-
-            XuraCardButton(
-                title: "BACK TO GAMES",
-                subtitle: "Returning in \(countdown)s",
-                systemIcon: "gamecontroller.fill",
-                color: .xuraGold
-            ) {
-                HapticManager.tap()
-                _countdownTask?.cancel()
-                dismiss()
+            } else {
+                Text("DEFEAT")
+                    .font(.montserrat(42, weight: .bold))
+                    .foregroundStyle(LinearGradient.xuraLost)
+                Text("Better luck next time")
+                    .font(.xuraBody)
+                    .foregroundColor(.xuraTextTertiary)
+                    .padding(.top, 2)
             }
         }
+        .frame(maxWidth: .infinity)
+        .transition(.asymmetric(
+            insertion:  .move(edge: .bottom).combined(with: .opacity),
+            removal:    .move(edge: .bottom).combined(with: .opacity)
+        ))
     }
 
     // MARK: - Reveal sequence
@@ -134,8 +180,7 @@ struct SlotResultView: View {
     private func startRevealSequence() {
         _revealTask?.cancel()
         _revealTask = Task {
-            // Brief spin — 1100ms per spec before revealing
-            try? await Task.sleep(for: .milliseconds(1100))
+            try? await Task.sleep(for: .milliseconds(3000))
             guard !Task.isCancelled else { return }
             await revealResult()
         }
@@ -158,12 +203,15 @@ struct SlotResultView: View {
         let o2 = SlotReelStrip.buildVisualOrder(top: m[0][2], mid: m[1][2], bot: m[2][2])
 
         await leftReel.stop(newVisualOrder: o0)
+        HapticManager.reelStop()
         try? await Task.sleep(for: .milliseconds(400))
         guard !Task.isCancelled else { return }
         await centerReel.stop(newVisualOrder: o1)
+        HapticManager.reelStop()
         try? await Task.sleep(for: .milliseconds(400))
         guard !Task.isCancelled else { return }
         await rightReel.stop(newVisualOrder: o2)
+        HapticManager.reelStop()
         try? await Task.sleep(for: .milliseconds(200))
         guard !Task.isCancelled else { return }
 
@@ -197,18 +245,31 @@ struct SlotResultView: View {
                 countdown = remaining
             }
             guard !Task.isCancelled else { return }
-            dismiss()
+            goToGames()
         }
     }
 
+    // ✕ and SKIP — close overlay, stay on current screen
     private func dismiss() {
         cancelTasks()
         coordinator.pendingSlotResult = nil
     }
 
+    // BACK TO GAMES — same as GameResultOverlay: close + pop to root + switch to Games tab
+    private func goToGames() {
+        cancelTasks()
+        coordinator.pendingSlotResult = nil
+        coordinator.popToRoot()
+        coordinator.selectedTab = 1
+    }
+
     private func cancelTasks() {
         _revealTask?.cancel()
         _countdownTask?.cancel()
+        _tickTask?.cancel()
         winLines = []
+        leftReel.cancelSpin()
+        centerReel.cancelSpin()
+        rightReel.cancelSpin()
     }
 }
