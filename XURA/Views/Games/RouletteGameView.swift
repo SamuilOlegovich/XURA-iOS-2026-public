@@ -184,13 +184,13 @@ struct RouletteGameView: View {
                     }
                 }
 
-                // Right: column bets (2:1)
+                // Right: column bets — label shows which column + payout
                 VStack(spacing: cellGap) {
-                    sideCell(code: "c3", label: "2:1",
+                    sideCell(code: "c3", label: "Col 3  2:1",
                              fill: Color(red: 0.04, green: 0.16, blue: 0.30))
-                    sideCell(code: "c2", label: "2:1",
+                    sideCell(code: "c2", label: "Col 2  2:1",
                              fill: Color(red: 0.04, green: 0.16, blue: 0.30))
-                    sideCell(code: "c1", label: "2:1",
+                    sideCell(code: "c1", label: "Col 1  2:1",
                              fill: Color(red: 0.04, green: 0.16, blue: 0.30))
                 }
             }
