@@ -7,7 +7,7 @@ struct RulesNumberView: View {
         ZStack {
             Color.xuraBlack.ignoresSafeArea()
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     HStack {
                         Spacer()
                         ZStack {

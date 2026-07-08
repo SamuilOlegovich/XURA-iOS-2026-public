@@ -65,6 +65,7 @@ struct SelectLanguageView: View {
     private func languageRow(_ lang: Language) -> some View {
         let isSelected = selected == lang.id
         Button {
+            HapticManager.bet()
             withAnimation(.easeInOut(duration: 0.2)) { selected = lang.id }
             UserPrefs.locale = lang.id
         } label: {

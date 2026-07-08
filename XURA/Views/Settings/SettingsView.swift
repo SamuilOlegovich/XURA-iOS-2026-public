@@ -28,7 +28,7 @@ struct SettingsView: View {
         ZStack {
             Color.xuraBlack.ignoresSafeArea()
             ScrollView {
-                VStack(spacing: 16) {
+                LazyVStack(spacing: 16) {
                     // GAME
                     sectionCard("GAME", icon: "gamecontroller.fill", color: .xuraCyan, tapHeader: true) {
                         toggleRow(title: "LIVE MODE",
@@ -236,6 +236,7 @@ struct SettingsView: View {
         .background(Color.xuraGlassFill)
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.xuraGlassBorder, lineWidth: 1))
+        .onAppear { HapticManager.tap() }
     }
 
     // MARK: - Row helpers
@@ -258,7 +259,7 @@ struct SettingsView: View {
 
     private func settingsRow(title: String, subtitle: String, icon: String,
                              color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button(action: { HapticManager.tap(); action() }) {
             HStack(spacing: 16) {
                 Image(systemName: icon).frame(width: 24).foregroundColor(color)
                 VStack(alignment: .leading, spacing: 2) {
