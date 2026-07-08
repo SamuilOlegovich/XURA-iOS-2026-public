@@ -124,4 +124,11 @@ struct UserPrefs {
               : UserDefaults.standard.bool(forKey: PrefsKeys.confirmBetGame) }
         set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.confirmBetGame) }
     }
+
+    static var hapticsEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: PrefsKeys.hapticsEnabled) == nil
+              ? true
+              : UserDefaults.standard.bool(forKey: PrefsKeys.hapticsEnabled) }
+        set { UserDefaults.standard.set(newValue, forKey: PrefsKeys.hapticsEnabled) }
+    }
 }

@@ -33,7 +33,7 @@ struct SlotResultView: View {
                 // Close button
                 HStack {
                     Spacer()
-                    Button { dismiss() } label: {
+                    Button { HapticManager.tap(); dismiss() } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 26))
                             .foregroundColor(.xuraTextTertiary)
@@ -122,6 +122,7 @@ struct SlotResultView: View {
                 systemIcon: "gamecontroller.fill",
                 color: .xuraGold
             ) {
+                HapticManager.tap()
                 _countdownTask?.cancel()
                 dismiss()
             }
@@ -167,6 +168,7 @@ struct SlotResultView: View {
         guard !Task.isCancelled else { return }
 
         let isWin = pending.isWin
+        isWin ? HapticManager.win() : HapticManager.lose()
         withAnimation(.spring(response: 0.42, dampingFraction: 0.75)) { phase = .result(isWin) }
 
         if isWin {

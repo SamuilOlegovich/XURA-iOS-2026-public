@@ -7,6 +7,7 @@ struct SettingsView: View {
     @State private var showTrialRow    = !UserPrefs.isLiveMode
     @State private var biometricOn     = UserPrefs.biometricEnabled
     @State private var soundOn         = UserPrefs.soundEnabled
+    @State private var hapticsOn       = UserPrefs.hapticsEnabled
     @State private var animationsOn    = UserPrefs.animationsEnabled
     @State private var trialBalance    = UserPrefs.trialBalance
     @State private var lockTimeout     = UserPrefs.lockTimeout
@@ -98,6 +99,14 @@ struct SettingsView: View {
                                   icon: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill",
                                   color: .xuraGold, value: $soundOn)
                             .onChange(of: soundOn) { _, v in UserPrefs.soundEnabled = v }
+
+                        cardDivider
+
+                        toggleRow(title: "HAPTICS",
+                                  subtitle: hapticsOn ? "Vibration on game actions" : "No vibration",
+                                  icon: hapticsOn ? "hand.tap.fill" : "hand.raised.slash.fill",
+                                  color: .xuraGold, value: $hapticsOn)
+                            .onChange(of: hapticsOn) { _, v in UserPrefs.hapticsEnabled = v }
 
                         cardDivider
 

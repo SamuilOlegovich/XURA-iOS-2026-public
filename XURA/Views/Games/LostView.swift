@@ -144,6 +144,7 @@ struct LostView: View {
                         systemIcon: "gamecontroller.fill",
                         color: .xuraGold
                     ) {
+                        HapticManager.tap()
                         countdownTask?.cancel()
                         onBack()
                     }
@@ -156,6 +157,7 @@ struct LostView: View {
         }
         .navigationBarBackButtonHidden(true)
         .onAppear {
+            HapticManager.lose()
             let animated = UserPrefs.animationsEnabled
             if animated {
                 withAnimation(.spring(response: 0.45, dampingFraction: 0.80)) {

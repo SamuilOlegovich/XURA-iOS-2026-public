@@ -205,6 +205,7 @@ struct SlotGameView: View {
 
     private func tapSpin() {
         guard canSpin else { return }
+        HapticManager.spin()
         if UserPrefs.isLiveMode && UserPrefs.confirmBetGame {
             showPasswordConfirm = true
         } else {

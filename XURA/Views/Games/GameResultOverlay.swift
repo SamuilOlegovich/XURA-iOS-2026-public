@@ -17,6 +17,7 @@ struct GameResultOverlay: View {
                 HStack {
                     Spacer()
                     Button {
+                        HapticManager.tap()
                         countdownTask?.cancel()
                         coordinator.pendingGameResult = nil
                     } label: {
@@ -75,6 +76,7 @@ struct GameResultOverlay: View {
                         systemIcon: "gamecontroller.fill",
                         color: .xuraGold
                     ) {
+                        HapticManager.tap()
                         countdownTask?.cancel()
                         coordinator.pendingGameResult = nil
                         coordinator.popToRoot()
@@ -93,6 +95,7 @@ struct GameResultOverlay: View {
         }
         .transition(.opacity)
         .onAppear {
+            result.isWin ? HapticManager.win() : HapticManager.lose()
             let animated = UserPrefs.animationsEnabled
             if animated {
                 withAnimation(.spring(response: 0.45, dampingFraction: 0.80)) {

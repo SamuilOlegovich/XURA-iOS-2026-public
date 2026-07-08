@@ -176,7 +176,7 @@ struct ColorGameView: View {
     @ViewBuilder
     private func colorButton(_ c: BetColor) -> some View {
         let isSelected = selectedColor == c
-        Button { withAnimation(.spring(response: 0.25)) { selectedColor = c } } label: {
+        Button { HapticManager.bet(); withAnimation(.spring(response: 0.25)) { selectedColor = c } } label: {
             VStack(spacing: 12) {
                 Circle()
                     .fill(c.primary)
@@ -227,7 +227,7 @@ struct ColorGameView: View {
     private var chipRow: some View {
         HStack(spacing: 8) {
             ForEach(["0.1", "0.5", "1.0", "2.0", "5.0"], id: \.self) { chip in
-                Button { amountStr = chip; amountFocused = false } label: {
+                Button { HapticManager.tap(); amountStr = chip; amountFocused = false } label: {
                     Text(chip)
                         .font(.montserrat(12, weight: .semibold))
                         .foregroundColor(.xuraTextPrimary)
@@ -275,6 +275,7 @@ struct ColorGameView: View {
     }
 
     private func tapBet() {
+        HapticManager.spin()
         if UserPrefs.isLiveMode && UserPrefs.confirmBetGame {
             showPasswordConfirm = true
         } else {
