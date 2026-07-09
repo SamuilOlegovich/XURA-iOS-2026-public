@@ -23,6 +23,10 @@ final class AppCoordinator {
     var pendingSlotResult:  PendingSlotResult?  = nil
     var selectedTab:        Int = 0
     var screenshotOnboardingPage: Int = 0
+    #if DEBUG
+    var debugMockTxRecords:    [XrplTxRecord]? = nil
+    var debugAutoSelectTxMemo: String?          = nil
+    #endif
 
     private var liveWaitTask: Task<Void, Never>? = nil
 
@@ -115,6 +119,26 @@ final class AppCoordinator {
             case "rulesRoulette":
                 root = .main; selectedTab = 1; inactivityGuard.unlock()
                 path.append(AppRoute.rulesRoulette)
+            case "historyMock":
+                root = .main; inactivityGuard.unlock()
+                debugMockTxRecords = AppCoordinator.mockTxRecords()
+                debugAutoSelectTxMemo = nil
+                path.append(AppRoute.transactionHistory)
+            case "slotDetail":
+                root = .main; inactivityGuard.unlock()
+                debugMockTxRecords = AppCoordinator.mockTxRecords()
+                debugAutoSelectTxMemo = "SLOT:0,56,28:WIN"
+                path.append(AppRoute.transactionHistory)
+            case "rouletteDetail":
+                root = .main; inactivityGuard.unlock()
+                debugMockTxRecords = AppCoordinator.mockTxRecords()
+                debugAutoSelectTxMemo = "RLT:R@1.0,N17@0.5:0"
+                path.append(AppRoute.transactionHistory)
+            case "rouletteWinDetail":
+                root = .main; inactivityGuard.unlock()
+                debugMockTxRecords = AppCoordinator.mockTxRecords()
+                debugAutoSelectTxMemo = "RLT:17:WIN"
+                path.append(AppRoute.transactionHistory)
             default:
                 root = .restoreOrCreate
             }
@@ -201,6 +225,37 @@ final class AppCoordinator {
         let drops  = (meta?["delivered_amount"] as? String).flatMap(UInt64.init) ?? 0
         return PendingSlotResult(stops: [p0, p1, p2], isWin: isWin, payout: Double(drops) / 1_000_000)
     }
+
+    #if DEBUG
+    static func mockTxRecords() -> [XrplTxRecord] {
+        let now = Date()
+        let srv = "rGameServer1XXXXXXXXXXX"
+        let plr = "rPlayer1XXXXXXXXXXXXXXX"
+        return [
+            XrplTxRecord(id: "SLOTWINHASH001", hash: "SLOTWINHASH001AAAA", txType: "Payment",
+                         account: srv, destination: plr, amountDrops: 5_000_000, feeDrops: 12,
+                         date: now.addingTimeInterval(-180), result: "tesSUCCESS",
+                         memoData: "SLOT:0,56,28:WIN", isIncoming: true),
+            XrplTxRecord(id: "SLOTBETHASH002", hash: "SLOTBETHASH002BBBB", txType: "Payment",
+                         account: plr, destination: srv, amountDrops: 500_000, feeDrops: 12,
+                         date: now.addingTimeInterval(-240), result: "tesSUCCESS",
+                         memoData: "SLOT:0.5:0", isIncoming: false),
+            XrplTxRecord(id: "RLTBETHASH003", hash: "RLTBETHASH003CCCC", txType: "Payment",
+                         account: plr, destination: srv, amountDrops: 1_500_000, feeDrops: 12,
+                         date: now.addingTimeInterval(-900), result: "tesSUCCESS",
+                         memoData: "RLT:R@1.0,N17@0.5:0", isIncoming: false),
+            XrplTxRecord(id: "RLTWINHASH004", hash: "RLTWINHASH004DDDD", txType: "Payment",
+                         account: srv, destination: plr, amountDrops: 18_000_000, feeDrops: 12,
+                         date: now.addingTimeInterval(-840), result: "tesSUCCESS",
+                         memoData: "RLT:17:WIN", isIncoming: true),
+            XrplTxRecord(id: "RECEIVEHASH005", hash: "RECEIVEHASH005EEEE", txType: "Payment",
+                         account: "rSomeSender123456789", destination: plr,
+                         amountDrops: 10_000_000, feeDrops: 12,
+                         date: now.addingTimeInterval(-3600), result: "tesSUCCESS",
+                         memoData: nil, isIncoming: true),
+        ]
+    }
+    #endif
 
     private func parseLiveResult(_ event: [String: Any]) -> PendingGameResult? {
         guard let tx    = event["transaction"] as? [String: Any],

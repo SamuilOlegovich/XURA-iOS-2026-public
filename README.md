@@ -65,6 +65,13 @@ The gaming logic (Slot Machine, Roulette, Guess the Color, Guess the Number) req
   <img src="screenshots/26_rules_roulette.png" width="22%">
 </p>
 
+<p align="center">
+  <img src="screenshots/13_transaction_history.png"  width="22%">
+  <img src="screenshots/27_slot_tx_detail.png"       width="22%">
+  <img src="screenshots/28_roulette_tx_detail.png"   width="22%">
+  <img src="screenshots/29_roulette_win_detail.png"  width="22%">
+</p>
+
 ---
 
 ## What is XURA?

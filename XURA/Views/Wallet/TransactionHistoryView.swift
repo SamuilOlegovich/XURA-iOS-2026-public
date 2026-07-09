@@ -311,6 +311,18 @@ struct TransactionHistoryView: View {
     }
 
     private func load() async {
+        #if DEBUG
+        if let mocks = coordinator.debugMockTxRecords {
+            records = mocks
+            isLoading = false
+            if let memo = coordinator.debugAutoSelectTxMemo,
+               let match = records.first(where: { $0.memoData == memo }) {
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                selectedTx = match
+            }
+            return
+        }
+        #endif
         guard !address.isEmpty else { return }
         isLoading = true
         errorMsg  = nil
