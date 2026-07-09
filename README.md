@@ -142,7 +142,7 @@ Every winning payout is sent directly back to your wallet address — no withdra
 ### Games *(backend required — not yet live)*
 | Game | Mechanic | Payout |
 |------|----------|--------|
-| Slot Machine | 3×3 reels · 5 paylines (horizontal + diagonal) · 7 symbols | **×2 – ×250** |
+| Slot Machine | 3×3 reels · 5 paylines (horizontal + diagonal) · 7 symbols | **×2 – ×100** |
 | Guess the Color | Pick Red or Black | **×2** |
 | Guess the Number | Pick 1–36 | **×36** |
 | European Roulette | Full table (straight, red/black, odd/even, dozens, columns) | **×2 – ×36** |
@@ -156,7 +156,7 @@ Every winning payout is sent directly back to your wallet address — no withdra
 | Moon | MOON | ×10 |
 | Diamond | DIA | ×20 |
 | Whale | WHAL | ×50 |
-| Jackpot | JKPT | **×250** |
+| Jackpot | JKPT | **×100** |
 | Wild | WILD | substitutes any symbol |
 
 All bets are sent as real XRPL transactions with a structured memo. The server responds with a signed payment and a memo that the client verifies on-chain.

@@ -31,7 +31,7 @@ enum SlotSymbol: Int, CaseIterable {
         case .moon:    return 10
         case .diamond: return 20
         case .whale:   return 50
-        case .jackpot: return 250
+        case .jackpot: return 100
         case .wild:    return 0
         }
     }

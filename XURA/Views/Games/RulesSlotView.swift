@@ -37,7 +37,7 @@ struct RulesSlotView: View {
 
                     // SYMBOLS
                     rulesSection(title: "SYMBOLS & PAYOUTS", color: .xuraPurple) {
-                        symbolRow("JKPT", "⭐  Jackpot", "×250", .xuraPink)
+                        symbolRow("JKPT", "⭐  Jackpot", "×100", .xuraPink)
                         symbolRow("WHAL", "🐟  Whale",   "×50",  .xuraPurple)
                         symbolRow("DIA",  "💎  Diamond", "×20",  Color(red: 0.60, green: 0.92, blue: 1.00))
                         symbolRow("MOON", "🌙  Moon",    "×10",  .xuraGold)
