@@ -1,13 +1,16 @@
 import AVFoundation
 
 enum UiSound: CaseIterable {
-    case tap        // back, nav, tabs, rules, settings items, toggles
-    case select     // chip amounts, number cells, color/number pick
-    case bet        // place/remove chip on roulette table
-    case spin       // SPIN / BET main action
-    case send       // send payment
-    case copy       // copy to clipboard
-    case skip       // SKIP during wait
+    case tap            // back, nav, tabs, rules, settings items, toggles
+    case select         // chip amounts, number cells, color/number pick
+    case bet            // place/remove chip on roulette table
+    case spin           // SPIN / BET main action
+    case send           // send payment
+    case copy           // copy to clipboard
+    case skip           // SKIP during wait
+    case win            // victory fanfare
+    case lose           // defeat sound
+    case rouletteStop   // ball drops into pocket
 }
 
 final class UiSoundPlayer {
@@ -49,13 +52,16 @@ final class UiSoundPlayer {
 
     private func makeBuffer(_ sound: UiSound, format: AVAudioFormat) -> AVAudioPCMBuffer {
         switch sound {
-        case .tap:    return sine(freq: 1000, dur: 0.025, vol: 0.22, format: format)
-        case .select: return sine(freq: 1200, dur: 0.030, vol: 0.26, format: format)
-        case .bet:    return chord(freqs: [740, 988], dur: 0.040, vol: 0.28, format: format)
-        case .spin:   return chirp(f0: 280, f1: 1100, dur: 0.110, vol: 0.32, format: format)
-        case .send:   return melody(freqs: [880, 1109, 1320], noteDur: 0.055, format: format)
-        case .copy:   return sine(freq: 1400, dur: 0.018, vol: 0.18, format: format)
-        case .skip:   return chirp(f0: 880, f1: 420, dur: 0.075, vol: 0.24, format: format)
+        case .tap:          return sine(freq: 1000, dur: 0.025, vol: 0.22, format: format)
+        case .select:       return sine(freq: 1200, dur: 0.030, vol: 0.26, format: format)
+        case .bet:          return chord(freqs: [740, 988], dur: 0.040, vol: 0.28, format: format)
+        case .spin:         return chirp(f0: 280, f1: 1100, dur: 0.110, vol: 0.32, format: format)
+        case .send:         return melody(freqs: [880, 1109, 1320], noteDur: 0.055, format: format)
+        case .copy:         return sine(freq: 1400, dur: 0.018, vol: 0.18, format: format)
+        case .skip:         return chirp(f0: 880, f1: 420, dur: 0.075, vol: 0.24, format: format)
+        case .win:          return melody(freqs: [523, 659, 784, 1047], noteDur: 0.075, format: format)
+        case .lose:         return melody(freqs: [392, 330, 262], noteDur: 0.090, format: format)
+        case .rouletteStop: return chord(freqs: [180, 270, 360], dur: 0.065, vol: 0.34, format: format)
         }
     }
 

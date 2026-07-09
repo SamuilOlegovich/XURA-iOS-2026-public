@@ -34,7 +34,7 @@ struct SlotResultView: View {
                 // ── Top bar (54pt — same height as nav bar in SlotSpinView) ────
                 HStack {
                     Spacer()
-                    Button { HapticManager.tap(); dismiss() } label: {
+                    Button { HapticManager.tap(); UiSoundPlayer.shared.play(.tap); dismiss() } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 26))
                             .foregroundColor(.xuraTextTertiary)
@@ -71,6 +71,7 @@ struct SlotResultView: View {
                         color: .xuraGold
                     ) {
                         HapticManager.tap()
+                        UiSoundPlayer.shared.play(.tap)
                         _countdownTask?.cancel()
                         goToGames()
                     }
@@ -87,7 +88,7 @@ struct SlotResultView: View {
                             .font(.xuraMicro).tracking(1.0)
                             .foregroundColor(.xuraTextTertiary)
 
-                        Button { HapticManager.tap(); dismiss() } label: {
+                        Button { HapticManager.tap(); UiSoundPlayer.shared.play(.skip); dismiss() } label: {
                             Text("SKIP")
                                 .font(.montserrat(13, weight: .semibold))
                                 .foregroundColor(.xuraTextTertiary)
@@ -217,6 +218,7 @@ struct SlotResultView: View {
 
         let isWin = pending.isWin
         HapticManager.result(isWin: isWin)
+        UiSoundPlayer.shared.play(isWin ? .win : .lose)
         withAnimation(.spring(response: 0.42, dampingFraction: 0.75)) { phase = .result(isWin) }
 
         if isWin {

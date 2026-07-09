@@ -159,6 +159,7 @@ struct LostView: View {
         .navigationBarBackButtonHidden(true)
         .onAppear {
             HapticManager.lose()
+            UiSoundPlayer.shared.play(.lose)
             let animated = UserPrefs.animationsEnabled
             if animated {
                 withAnimation(.spring(response: 0.45, dampingFraction: 0.80)) {

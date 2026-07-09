@@ -97,6 +97,7 @@ struct SelectGameView: View {
     ) -> some View {
         Button {
             HapticManager.tap()
+            UiSoundPlayer.shared.play(.tap)
             action()
         } label: {
             HStack(spacing: 16) {

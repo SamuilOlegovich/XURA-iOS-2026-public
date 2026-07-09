@@ -18,6 +18,7 @@ struct GameResultOverlay: View {
                     Spacer()
                     Button {
                         HapticManager.tap()
+                        UiSoundPlayer.shared.play(.tap)
                         countdownTask?.cancel()
                         coordinator.pendingGameResult = nil
                     } label: {
@@ -77,6 +78,7 @@ struct GameResultOverlay: View {
                         color: .xuraGold
                     ) {
                         HapticManager.tap()
+                        UiSoundPlayer.shared.play(.tap)
                         countdownTask?.cancel()
                         coordinator.pendingGameResult = nil
                         coordinator.popToRoot()
@@ -96,6 +98,7 @@ struct GameResultOverlay: View {
         .transition(.opacity)
         .onAppear {
             result.isWin ? HapticManager.win() : HapticManager.lose()
+            UiSoundPlayer.shared.play(result.isWin ? .win : .lose)
             let animated = UserPrefs.animationsEnabled
             if animated {
                 withAnimation(.spring(response: 0.45, dampingFraction: 0.80)) {

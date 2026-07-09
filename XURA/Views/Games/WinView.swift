@@ -136,6 +136,7 @@ struct WinView: View {
         .navigationBarBackButtonHidden(true)
         .onAppear {
             HapticManager.win()
+            UiSoundPlayer.shared.play(.win)
             let animated = UserPrefs.animationsEnabled
             if animated {
                 withAnimation(.spring(response: 0.45, dampingFraction: 0.80)) {

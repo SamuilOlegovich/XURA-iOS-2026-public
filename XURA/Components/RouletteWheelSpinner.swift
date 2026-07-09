@@ -208,6 +208,7 @@ struct RouletteWheelSpinner: View {
     private func spinTo(_ number: Int) {
         spinTask?.cancel()
         HapticManager.spin()
+        UiSoundPlayer.shared.play(.spin)
         let idx  = rouletteWheelOrder.firstIndex(of: number) ?? 0
         let land = Double(idx) * sectorDeg + sectorDeg / 2
         // Starting speed calibrated so natural deceleration covers exactly the target distance
@@ -230,6 +231,7 @@ struct RouletteWheelSpinner: View {
     private func startIdleSpin() {
         isIdleSpinning = true
         HapticManager.spin()
+        UiSoundPlayer.shared.play(.spin)
         idleSpeed = 24.0   // константная максимальная скорость, деселерации нет
 
         idleTask = Task { @MainActor in
@@ -286,6 +288,7 @@ struct RouletteWheelSpinner: View {
             try await Task.sleep(for: .milliseconds(Int(dur * 1000) + 50))
         }
         HapticManager.reelStop()
+        UiSoundPlayer.shared.play(.rouletteStop)
         withAnimation(.spring(response: 0.45, dampingFraction: 0.55)) { shownResult = number }
         try await Task.sleep(for: .milliseconds(1_600))
         onSpinComplete?(number)
