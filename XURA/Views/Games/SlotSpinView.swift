@@ -382,6 +382,7 @@ struct SlotSpinView: View {
     private func showResult(_ result: SlotSpinResult) {
         spinResult = result
         HapticManager.result(isWin: result.isWin)
+        UiSoundPlayer.shared.play(result.isWin ? .win : .lose)
         withAnimation(.spring(response: 0.42, dampingFraction: 0.75)) {
             phase = .result(result.isWin)
         }
