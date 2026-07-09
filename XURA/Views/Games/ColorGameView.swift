@@ -76,7 +76,7 @@ struct ColorGameView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
-                Button { coordinator.pop() } label: {
+                Button { UiSoundPlayer.shared.play(.tap); coordinator.pop() } label: {
                     Image(systemName: "chevron.left").foregroundColor(.xuraPink)
                 }
             }
@@ -87,7 +87,7 @@ struct ColorGameView: View {
                 }
             }
             ToolbarItem(placement: .navigationBarTrailing) {
-                Button { coordinator.push(.rulesColor) } label: {
+                Button { UiSoundPlayer.shared.play(.tap); coordinator.push(.rulesColor) } label: {
                     Image(systemName: "questionmark.circle").foregroundColor(.xuraPink)
                 }
             }
@@ -134,6 +134,7 @@ struct ColorGameView: View {
 
     private var skipButton: some View {
         Button {
+            UiSoundPlayer.shared.play(.skip)
             withAnimation(.easeOut(duration: 0.25)) { showWheel = false }
             if UserPrefs.isLiveMode {
                 // Cancel game-view wait; coordinator picks it up in background
@@ -176,7 +177,7 @@ struct ColorGameView: View {
     @ViewBuilder
     private func colorButton(_ c: BetColor) -> some View {
         let isSelected = selectedColor == c
-        Button { HapticManager.bet(); withAnimation(.spring(response: 0.25)) { selectedColor = c } } label: {
+        Button { HapticManager.bet(); UiSoundPlayer.shared.play(.select); withAnimation(.spring(response: 0.25)) { selectedColor = c } } label: {
             VStack(spacing: 12) {
                 Circle()
                     .fill(c.primary)
@@ -227,7 +228,7 @@ struct ColorGameView: View {
     private var chipRow: some View {
         HStack(spacing: 8) {
             ForEach(["0.1", "0.5", "1.0", "2.0", "5.0"], id: \.self) { chip in
-                Button { HapticManager.tap(); amountStr = chip; amountFocused = false } label: {
+                Button { HapticManager.tap(); UiSoundPlayer.shared.play(.select); amountStr = chip; amountFocused = false } label: {
                     Text(chip)
                         .font(.montserrat(12, weight: .semibold))
                         .foregroundColor(.xuraTextPrimary)
@@ -276,6 +277,7 @@ struct ColorGameView: View {
 
     private func tapBet() {
         HapticManager.spin()
+        UiSoundPlayer.shared.play(.spin)
         if UserPrefs.isLiveMode && UserPrefs.confirmBetGame {
             showPasswordConfirm = true
         } else {

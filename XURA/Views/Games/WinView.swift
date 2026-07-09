@@ -122,6 +122,7 @@ struct WinView: View {
                         color: .xuraGold
                     ) {
                         HapticManager.tap()
+                        UiSoundPlayer.shared.play(.tap)
                         countdownTask?.cancel()
                         onBack()
                     }

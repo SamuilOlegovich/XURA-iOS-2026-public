@@ -1,0 +1,128 @@
+import AVFoundation
+
+enum UiSound: CaseIterable {
+    case tap        // back, nav, tabs, rules, settings items, toggles
+    case select     // chip amounts, number cells, color/number pick
+    case bet        // place/remove chip on roulette table
+    case spin       // SPIN / BET main action
+    case send       // send payment
+    case copy       // copy to clipboard
+    case skip       // SKIP during wait
+}
+
+final class UiSoundPlayer {
+    static let shared = UiSoundPlayer()
+    private init() { setup() }
+
+    private let engine   = AVAudioEngine()
+    private var nodes:   [UiSound: AVAudioPlayerNode] = [:]
+    private var buffers: [UiSound: AVAudioPCMBuffer]  = [:]
+    private let sr: Double = 44_100
+
+    // MARK: - Public
+
+    func play(_ sound: UiSound) {
+        guard UserPrefs.soundEnabled else { return }
+        guard let node = nodes[sound], let buf = buffers[sound] else { return }
+        if !engine.isRunning { try? engine.start() }
+        node.scheduleBuffer(buf, at: nil, options: .interrupts)
+        if !node.isPlaying { node.play() }
+    }
+
+    // MARK: - Setup
+
+    private func setup() {
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        let fmt = AVAudioFormat(standardFormatWithSampleRate: sr, channels: 1)!
+        for s in UiSound.allCases {
+            let node = AVAudioPlayerNode()
+            engine.attach(node)
+            engine.connect(node, to: engine.mainMixerNode, format: fmt)
+            nodes[s] = node
+            buffers[s] = makeBuffer(s, format: fmt)
+        }
+        try? engine.start()
+    }
+
+    // MARK: - Buffer factory
+
+    private func makeBuffer(_ sound: UiSound, format: AVAudioFormat) -> AVAudioPCMBuffer {
+        switch sound {
+        case .tap:    return sine(freq: 1000, dur: 0.025, vol: 0.22, format: format)
+        case .select: return sine(freq: 1200, dur: 0.030, vol: 0.26, format: format)
+        case .bet:    return chord(freqs: [740, 988], dur: 0.040, vol: 0.28, format: format)
+        case .spin:   return chirp(f0: 280, f1: 1100, dur: 0.110, vol: 0.32, format: format)
+        case .send:   return melody(freqs: [880, 1109, 1320], noteDur: 0.055, format: format)
+        case .copy:   return sine(freq: 1400, dur: 0.018, vol: 0.18, format: format)
+        case .skip:   return chirp(f0: 880, f1: 420, dur: 0.075, vol: 0.24, format: format)
+        }
+    }
+
+    // MARK: - Generators
+
+    private func sine(freq: Double, dur: Double, vol: Float, format: AVAudioFormat) -> AVAudioPCMBuffer {
+        let n = AVAudioFrameCount(dur * sr)
+        let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: n)!
+        buf.frameLength = n
+        let ch = buf.floatChannelData![0]
+        for i in 0..<Int(n) {
+            let t = Double(i) / sr
+            ch[i] = Float(env(t, dur: dur, atk: 0.003, rel: 0.012) * Double(vol) * sin(2 * .pi * freq * t))
+        }
+        return buf
+    }
+
+    private func chord(freqs: [Double], dur: Double, vol: Float, format: AVAudioFormat) -> AVAudioPCMBuffer {
+        let n = AVAudioFrameCount(dur * sr)
+        let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: n)!
+        buf.frameLength = n
+        let ch = buf.floatChannelData![0]
+        let v = Double(vol) / Double(freqs.count)
+        for i in 0..<Int(n) {
+            let t = Double(i) / sr
+            let e = env(t, dur: dur, atk: 0.003, rel: 0.015)
+            ch[i] = Float(e * v * freqs.reduce(0) { $0 + sin(2 * .pi * $1 * t) })
+        }
+        return buf
+    }
+
+    private func chirp(f0: Double, f1: Double, dur: Double, vol: Float, format: AVAudioFormat) -> AVAudioPCMBuffer {
+        let n = AVAudioFrameCount(dur * sr)
+        let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: n)!
+        buf.frameLength = n
+        let ch = buf.floatChannelData![0]
+        var phase: Double = 0
+        for i in 0..<Int(n) {
+            let p = Double(i) / Double(n)
+            let freq = f0 + (f1 - f0) * p
+            ch[i] = Float(sin(.pi * p) * Double(vol) * sin(phase))
+            phase += 2 * .pi * freq / sr
+            if phase > 2 * .pi { phase -= 2 * .pi }
+        }
+        return buf
+    }
+
+    private func melody(freqs: [Double], noteDur: Double, format: AVAudioFormat) -> AVAudioPCMBuffer {
+        let n = AVAudioFrameCount(noteDur * Double(freqs.count) * sr)
+        let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: n)!
+        buf.frameLength = n
+        let ch = buf.floatChannelData![0]
+        for (idx, freq) in freqs.enumerated() {
+            let start = Int(Double(idx) * noteDur * sr)
+            let end   = min(start + Int(noteDur * sr), Int(n))
+            for i in start..<end {
+                let t = Double(i - start) / sr
+                ch[i] = Float(env(t, dur: noteDur, atk: 0.005, rel: 0.020) * 0.28 * sin(2 * .pi * freq * t))
+            }
+        }
+        return buf
+    }
+
+    private func env(_ t: Double, dur: Double, atk: Double, rel: Double) -> Double {
+        if t < atk { return t / atk }
+        let relStart = dur - rel
+        if t > relStart { return max(0, (dur - t) / rel) }
+        return 1.0
+    }
+}

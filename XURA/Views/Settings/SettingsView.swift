@@ -273,7 +273,7 @@ struct SettingsView: View {
 
     private func settingsRow(title: String, subtitle: String, icon: String,
                              color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: { HapticManager.tap(); action() }) {
+        Button(action: { HapticManager.tap(); UiSoundPlayer.shared.play(.tap); action() }) {
             HStack(spacing: 16) {
                 Image(systemName: icon).frame(width: 24).foregroundColor(color)
                 VStack(alignment: .leading, spacing: 2) {

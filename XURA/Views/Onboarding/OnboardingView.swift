@@ -113,6 +113,7 @@ struct OnboardingView: View {
     }
 
     private func nextOrDone() {
+        UiSoundPlayer.shared.play(.tap)
         if currentPage < pages.count - 1 {
             withAnimation { currentPage += 1 }
         } else {

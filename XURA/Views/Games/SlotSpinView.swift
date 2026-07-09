@@ -433,6 +433,7 @@ struct SlotSpinView: View {
     }
 
     private func tapSkip() {
+        UiSoundPlayer.shared.play(.skip)
         _spinTask?.cancel()
 
         if !UserPrefs.isLiveMode {
@@ -459,6 +460,7 @@ struct SlotSpinView: View {
     }
 
     private func handleBack() {
+        UiSoundPlayer.shared.play(.tap)
         if liveWaiting {
             coordinator.startLiveBackgroundWait()
         }

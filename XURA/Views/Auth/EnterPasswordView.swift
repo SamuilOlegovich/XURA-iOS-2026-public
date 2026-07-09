@@ -42,7 +42,7 @@ struct EnterPasswordView: View {
                 .frame(height: 56)
                 .xuraActionCard(border: .xuraGlassBorder)
                 .overlay(alignment: .trailing) {
-                    Button { isVisible.toggle() } label: {
+                    Button { UiSoundPlayer.shared.play(.tap); isVisible.toggle() } label: {
                         Image(systemName: isVisible ? "eye.slash" : "eye")
                             .foregroundColor(.xuraTextTertiary)
                             .padding(.trailing, 16)
@@ -65,7 +65,7 @@ struct EnterPasswordView: View {
 
                 VStack(spacing: 12) {
                     if UserPrefs.biometricEnabled && BiometricManager.isAvailable() {
-                        Button(action: tryBiometric) {
+                        Button(action: { UiSoundPlayer.shared.play(.tap); tryBiometric() }) {
                             HStack {
                                 Image(systemName: "faceid")
                                 Text("Use Face ID / Touch ID")
@@ -80,7 +80,7 @@ struct EnterPasswordView: View {
                         .padding(.horizontal, 24)
                     }
 
-                    Button(action: tryUnlock) {
+                    Button(action: { UiSoundPlayer.shared.play(.tap); tryUnlock() }) {
                         Text("UNLOCK")
                             .font(.xuraCardTitle)
                             .foregroundColor(.xuraBlack)

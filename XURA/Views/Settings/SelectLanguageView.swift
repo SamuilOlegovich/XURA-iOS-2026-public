@@ -51,7 +51,7 @@ struct SelectLanguageView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
-                Button { coordinator.pop() } label: {
+                Button { UiSoundPlayer.shared.play(.tap); coordinator.pop() } label: {
                     Image(systemName: "chevron.left").foregroundColor(.xuraCyan)
                 }
             }
@@ -66,6 +66,7 @@ struct SelectLanguageView: View {
         let isSelected = selected == lang.id
         Button {
             HapticManager.bet()
+            UiSoundPlayer.shared.play(.select)
             withAnimation(.easeInOut(duration: 0.2)) { selected = lang.id }
             UserPrefs.locale = lang.id
         } label: {

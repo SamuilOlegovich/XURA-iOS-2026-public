@@ -50,7 +50,7 @@ struct SendPaymentView: View {
                             .focused($focusedField, equals: .address)
                             .onChange(of: toAddress) { _, _ in clearFeedback() }
 
-                        Button { coordinator.push(.scanQR) } label: {
+                        Button { UiSoundPlayer.shared.play(.tap); coordinator.push(.scanQR) } label: {
                             Image(systemName: "qrcode.viewfinder")
                                 .font(.title3)
                                 .foregroundColor(.xuraCyan)
@@ -147,7 +147,7 @@ struct SendPaymentView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
-                Button { coordinator.pop() } label: {
+                Button { UiSoundPlayer.shared.play(.tap); coordinator.pop() } label: {
                     Image(systemName: "chevron.left").foregroundColor(.xuraCyan)
                 }
             }
@@ -303,6 +303,7 @@ struct SendPaymentView: View {
             amountStr       = ""
             tagStr          = ""
             HapticManager.send()
+            UiSoundPlayer.shared.play(.send)
             withAnimation { showSentOverlay = true }
         } catch {
             errorMsg = error.localizedDescription

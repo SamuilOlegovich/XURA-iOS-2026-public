@@ -83,7 +83,7 @@ struct SlotGameView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
-                Button { coordinator.pop() } label: {
+                Button { UiSoundPlayer.shared.play(.tap); coordinator.pop() } label: {
                     Image(systemName: "chevron.left").foregroundColor(.xuraPurple)
                 }
             }
@@ -94,7 +94,7 @@ struct SlotGameView: View {
                 }
             }
             ToolbarItem(placement: .navigationBarTrailing) {
-                Button { coordinator.push(.rulesSlot) } label: {
+                Button { UiSoundPlayer.shared.play(.tap); coordinator.push(.rulesSlot) } label: {
                     Image(systemName: "questionmark.circle").foregroundColor(.xuraPurple)
                 }
             }
@@ -145,6 +145,7 @@ struct SlotGameView: View {
             ForEach(["0.1", "0.5", "1.0", "2.0", "5.0"], id: \.self) { chip in
                 Button {
                     HapticManager.tap()
+                    UiSoundPlayer.shared.play(.select)
                     amountStr     = chip
                     amountFocused = false
                 } label: {
@@ -207,6 +208,7 @@ struct SlotGameView: View {
     private func tapSpin() {
         guard canSpin else { return }
         HapticManager.spin()
+        UiSoundPlayer.shared.play(.spin)
         if UserPrefs.isLiveMode && UserPrefs.confirmBetGame {
             showPasswordConfirm = true
         } else {

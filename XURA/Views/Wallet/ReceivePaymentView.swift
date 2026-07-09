@@ -88,7 +88,7 @@ struct ReceivePaymentView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
-                Button { coordinator.pop() } label: {
+                Button { UiSoundPlayer.shared.play(.tap); coordinator.pop() } label: {
                     Image(systemName: "chevron.left").foregroundColor(.xuraCyan)
                 }
             }
@@ -102,6 +102,7 @@ struct ReceivePaymentView: View {
     // MARK: - Actions
 
     private func copyAddress() {
+        UiSoundPlayer.shared.play(.copy)
         UIPasteboard.general.string = address
         withAnimation(.easeInOut) { copied = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {

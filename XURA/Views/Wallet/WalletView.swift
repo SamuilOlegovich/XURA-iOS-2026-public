@@ -16,7 +16,7 @@ struct WalletView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     // Logo (tap → games)
-                    Button { coordinator.selectedTab = 1 } label: {
+                    Button { UiSoundPlayer.shared.play(.tap); coordinator.selectedTab = 1 } label: {
                         XuraLogo(animationDelay: 0.80)
                     }
                     .buttonStyle(.plain)
@@ -39,7 +39,7 @@ struct WalletView: View {
                             color: .xuraPink,
                             glowDelay: 0,
                             iconSize: 28
-                        ) { coordinator.push(.sendPayment) }
+                        ) { UiSoundPlayer.shared.play(.tap); coordinator.push(.sendPayment) }
                         .offset(y: btnOffset[0])
                         .opacity(btnOpacity[0])
 
@@ -50,7 +50,7 @@ struct WalletView: View {
                             color: .xuraCyan,
                             glowDelay: 0.63,
                             iconSize: 28
-                        ) { coordinator.push(.receivePayment) }
+                        ) { UiSoundPlayer.shared.play(.tap); coordinator.push(.receivePayment) }
                         .offset(y: btnOffset[1])
                         .opacity(btnOpacity[1])
 
@@ -61,7 +61,7 @@ struct WalletView: View {
                             color: .xuraGold,
                             glowDelay: 1.26,
                             iconSize: 28
-                        ) { coordinator.push(.transactionHistory) }
+                        ) { UiSoundPlayer.shared.play(.tap); coordinator.push(.transactionHistory) }
                         .offset(y: btnOffset[2])
                         .opacity(btnOpacity[2])
                     }

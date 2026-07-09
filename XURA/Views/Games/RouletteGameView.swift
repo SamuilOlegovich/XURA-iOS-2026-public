@@ -105,7 +105,7 @@ struct RouletteGameView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
-                Button { coordinator.pop() } label: {
+                Button { UiSoundPlayer.shared.play(.tap); coordinator.pop() } label: {
                     Image(systemName: "chevron.left").foregroundColor(.xuraGold)
                 }
             }
@@ -116,7 +116,7 @@ struct RouletteGameView: View {
                 }
             }
             ToolbarItem(placement: .navigationBarTrailing) {
-                Button { coordinator.push(.rulesRoulette) } label: {
+                Button { UiSoundPlayer.shared.play(.tap); coordinator.push(.rulesRoulette) } label: {
                     Image(systemName: "questionmark.circle").foregroundColor(.xuraGold)
                 }
             }
@@ -328,6 +328,7 @@ struct RouletteGameView: View {
         withAnimation(.easeInOut(duration: 0.12)) {
             if bets[code] != nil {
                 HapticManager.tap()
+                UiSoundPlayer.shared.play(.tap)
                 _ = bets.removeValue(forKey: code)
             } else {
                 guard chipAmount >= 0.1 else { errorMsg = "Set chip ≥ 0.1 XRP"; return }
@@ -335,6 +336,7 @@ struct RouletteGameView: View {
                 errorMsg = ""
                 bets[code] = chipAmount
                 HapticManager.bet()
+                UiSoundPlayer.shared.play(.bet)
             }
         }
     }
@@ -380,7 +382,7 @@ struct RouletteGameView: View {
         HStack(spacing: 8) {
             ForEach(["0.1", "0.5", "1.0", "2.0", "5.0"], id: \.self) { chip in
                 let active = chipAmount == (Double(chip) ?? 0)
-                Button { HapticManager.tap(); chipStr = chip; chipFocused = false } label: {
+                Button { HapticManager.tap(); UiSoundPlayer.shared.play(.select); chipStr = chip; chipFocused = false } label: {
                     Text(chip)
                         .font(.montserrat(12, weight: .semibold))
                         .foregroundColor(.xuraTextPrimary)
@@ -463,6 +465,7 @@ struct RouletteGameView: View {
 
     private func tapSpin() {
         HapticManager.spin()
+        UiSoundPlayer.shared.play(.spin)
         if UserPrefs.isLiveMode && UserPrefs.confirmBetGame {
             showPasswordConfirm = true
         } else {
@@ -530,6 +533,7 @@ struct RouletteGameView: View {
                     .padding(.bottom, 16)
 
                 Button {
+                    UiSoundPlayer.shared.play(.skip)
                     withAnimation(.easeOut(duration: 0.25)) { showWheel = false }
                     if UserPrefs.isLiveMode {
                         liveWaitTask?.cancel()

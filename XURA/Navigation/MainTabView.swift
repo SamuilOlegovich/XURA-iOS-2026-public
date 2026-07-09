@@ -26,6 +26,7 @@ struct MainTabView: View {
         .tint(.xuraCyan)
         .toolbarBackground(Color.xuraSurface, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
+        .onChange(of: coordinator.selectedTab) { UiSoundPlayer.shared.play(.tap) }
     }
 }
 
