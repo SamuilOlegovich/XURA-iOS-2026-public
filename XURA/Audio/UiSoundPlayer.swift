@@ -32,6 +32,61 @@ final class UiSoundPlayer {
         if !node.isPlaying { node.play() }
     }
 
+    // MARK: - Roulette spin loop
+
+    private var spinLoopNode:   AVAudioPlayerNode?
+    private var spinLoopBuf:    AVAudioPCMBuffer?
+    private var spinLoopActive  = false
+
+    func startRouletteLoop() {
+        guard UserPrefs.soundEnabled else { return }
+        stopRouletteLoop()
+        spinLoopActive = true
+        let fmt  = AVAudioFormat(standardFormatWithSampleRate: sr, channels: 1)!
+        let buf  = makeRouletteLoopBuffer(format: fmt)
+        let node = AVAudioPlayerNode()
+        engine.attach(node)
+        engine.connect(node, to: engine.mainMixerNode, format: fmt)
+        if !engine.isRunning { try? engine.start() }
+        spinLoopNode = node
+        spinLoopBuf  = buf
+        scheduleLoop()
+        node.play()
+    }
+
+    func stopRouletteLoop() {
+        spinLoopActive = false
+        spinLoopNode?.stop()
+        if let node = spinLoopNode { engine.detach(node) }
+        spinLoopNode = nil
+        spinLoopBuf  = nil
+    }
+
+    private func scheduleLoop() {
+        guard spinLoopActive, let node = spinLoopNode, let buf = spinLoopBuf else { return }
+        node.scheduleBuffer(buf, at: nil, options: []) { [weak self] in
+            DispatchQueue.main.async { self?.scheduleLoop() }
+        }
+    }
+
+    // 1-second seamlessly-loopable buffer:
+    //   100 Hz  — low rumble of the spinning wheel
+    //   900 Hz AM@10 Hz — ball ticking past pockets (10 clicks/s)
+    // All frequencies are whole-cycle multiples of 1 s → no pop at loop boundary.
+    private func makeRouletteLoopBuffer(format: AVAudioFormat) -> AVAudioPCMBuffer {
+        let n = AVAudioFrameCount(sr)   // exactly 1 second
+        let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: n)!
+        buf.frameLength = n
+        let ch = buf.floatChannelData![0]
+        for i in 0..<Int(n) {
+            let t = Double(i) / sr
+            let rumble = 0.09 * sin(2 * .pi * 100 * t)
+            let click  = 0.11 * (0.5 + 0.5 * sin(2 * .pi * 10 * t)) * sin(2 * .pi * 900 * t)
+            ch[i] = Float(rumble + click)
+        }
+        return buf
+    }
+
     // MARK: - Setup
 
     private func setup() {
