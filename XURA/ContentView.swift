@@ -11,7 +11,8 @@ struct RootView: View {
                     coordinator.startup()
                 }
             case .onboarding:
-                OnboardingView {
+                OnboardingView(startPage: coordinator.screenshotOnboardingPage) {
+                    coordinator.screenshotOnboardingPage = 0
                     UserPrefs.onboardingSeen = true
                     coordinator.startup()
                 }

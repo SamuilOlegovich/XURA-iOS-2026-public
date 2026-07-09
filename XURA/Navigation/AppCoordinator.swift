@@ -22,6 +22,7 @@ final class AppCoordinator {
     var pendingGameResult:  PendingGameResult?  = nil
     var pendingSlotResult:  PendingSlotResult?  = nil
     var selectedTab:        Int = 0
+    var screenshotOnboardingPage: Int = 0
 
     private var liveWaitTask: Task<Void, Never>? = nil
 
@@ -36,7 +37,6 @@ final class AppCoordinator {
             UserDefaults.standard.set(true, forKey: installedKey)
         }
 
-        guard UserPrefs.onboardingSeen else { root = .onboarding; return }
         #if DEBUG
         // File-based signal bypasses cfprefsd caching that breaks direct plist writes.
         var _screenshotTarget: String? = nil
@@ -48,6 +48,13 @@ final class AppCoordinator {
             _screenshotTarget = UserDefaults.standard.string(forKey: "xura_screenshots_target")
         }
         if let target = _screenshotTarget, !target.isEmpty {
+            // Onboarding pages: handled before the onboardingSeen guard
+            if target.hasPrefix("onboarding_") {
+                let pageStr = target.dropFirst("onboarding_".count)
+                screenshotOnboardingPage = Int(pageStr) ?? 0
+                root = .onboarding
+                return
+            }
             wallet = XRPWallet.generate()
             switch target {
             case "restoreOrCreate":
@@ -114,6 +121,7 @@ final class AppCoordinator {
             return
         }
         #endif
+        guard UserPrefs.onboardingSeen else { root = .onboarding; return }
         guard KeychainHelper.passwordHash != nil else { root = .setPassword; return }
         guard KeychainHelper.seedExists else { root = .restoreOrCreate; return }
         root = .enterPassword

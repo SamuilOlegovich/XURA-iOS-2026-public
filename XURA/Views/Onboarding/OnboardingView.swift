@@ -39,8 +39,15 @@ private let pages: [OnboardingPage] = [
 
 struct OnboardingView: View {
     var onDone: () -> Void
+    var startPage: Int = 0
 
-    @State private var currentPage = 0
+    @State private var currentPage: Int
+
+    init(startPage: Int = 0, onDone: @escaping () -> Void) {
+        self.startPage = startPage
+        self.onDone = onDone
+        self._currentPage = State(initialValue: startPage)
+    }
 
     var body: some View {
         ZStack {
