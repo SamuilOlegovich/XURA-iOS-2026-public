@@ -276,6 +276,7 @@ struct RouletteWheelSpinner: View {
     // Shared deceleration loop: starts at max speed, decelerates frame-by-frame, snaps to sector
     @MainActor
     private func runDecel(speed0: Double, land: Double, number: Int) async throws {
+        UiSoundPlayer.shared.decelerateRouletteLoop()
         var speed = speed0
         while speed > minSpeed {
             rotation -= speed

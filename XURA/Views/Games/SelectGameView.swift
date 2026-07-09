@@ -9,7 +9,8 @@ struct SelectGameView: View {
     @State private var logoNudgeY:  CGFloat   = 0
     @State private var titleOpacity: Double   = 0
     @State private var titleOffset:  CGFloat  = 12
-    @State private var waveLoop:    Task<Void, Never>? = nil
+    @State private var waveLoop:     Task<Void, Never>? = nil
+    @State private var entryTask:    Task<Void, Never>? = nil
 
     var body: some View {
         ZStack {
@@ -83,6 +84,8 @@ struct SelectGameView: View {
         .onDisappear {
             waveLoop?.cancel()
             waveLoop = nil
+            entryTask?.cancel()
+            entryTask = nil
             resetAll()
         }
     }
@@ -178,24 +181,31 @@ struct SelectGameView: View {
             titleOffset  = 0
             return
         }
+        // Buttons already visible (e.g. overlay dismissed without onDisappear) — skip reset
+        if btnOpacity.allSatisfy({ $0 > 0.5 }) { return }
+
+        entryTask?.cancel()
         resetAll()
-        // Buttons: bottom → top
-        let delays: [Double] = [0.42, 0.28, 0.14, 0.00]
-        for i in 0..<4 {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delays[i]) {
+
+        entryTask = Task { @MainActor in
+            // Buttons: bottom → top with 140ms stagger
+            let order: [(idx: Int, ms: Int)] = [(3, 0), (2, 140), (1, 280), (0, 420)]
+            for step in order {
+                try? await Task.sleep(for: .milliseconds(step.ms))
+                guard !Task.isCancelled else { return }
                 HapticManager.tap()
                 withAnimation(.spring(response: 0.48, dampingFraction: 0.72)) {
-                    btnOffset[i]  = 0
-                    btnOpacity[i] = 1
+                    btnOffset[step.idx]  = 0
+                    btnOpacity[step.idx] = 1
                 }
             }
-        }
-        // Logo pop-in at t=0.95
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.95) {
+            // Logo haptic at ~0.95s
+            try? await Task.sleep(for: .milliseconds(530))
+            guard !Task.isCancelled else { return }
             HapticManager.tap()
-        }
-        // Title + badge: after ALL button springs settle (~1.65s) — gentle fade-drift up
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.65) {
+            // Title fade-in at ~1.65s total
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled else { return }
             HapticManager.tap()
             withAnimation(.easeInOut(duration: 0.75)) {
                 titleOpacity = 1

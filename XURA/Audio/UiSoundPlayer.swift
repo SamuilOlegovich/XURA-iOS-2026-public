@@ -32,59 +32,45 @@ final class UiSoundPlayer {
         if !node.isPlaying { node.play() }
     }
 
-    // MARK: - Roulette spin loop
+    // MARK: - Roulette spin loop (real audio file)
 
-    private var spinLoopNode:   AVAudioPlayerNode?
-    private var spinLoopBuf:    AVAudioPCMBuffer?
-    private var spinLoopActive  = false
+    private var spinPlayer:     AVAudioPlayer?
+    private var spinDecelTask:  Task<Void, Never>?
 
     func startRouletteLoop() {
         guard UserPrefs.soundEnabled else { return }
         stopRouletteLoop()
-        spinLoopActive = true
-        let fmt  = AVAudioFormat(standardFormatWithSampleRate: sr, channels: 1)!
-        let buf  = makeRouletteLoopBuffer(format: fmt)
-        let node = AVAudioPlayerNode()
-        engine.attach(node)
-        engine.connect(node, to: engine.mainMixerNode, format: fmt)
-        if !engine.isRunning { try? engine.start() }
-        spinLoopNode = node
-        spinLoopBuf  = buf
-        scheduleLoop()
-        node.play()
+        guard let url = Bundle.main.url(forResource: "roulette_spin", withExtension: "mp3") else { return }
+        let player = try? AVAudioPlayer(contentsOf: url)
+        player?.enableRate    = true
+        player?.numberOfLoops = -1
+        player?.volume        = 0.75
+        player?.rate          = 1.0
+        player?.play()
+        spinPlayer = player
+    }
+
+    // Called when wheel starts decelerating: smoothly drops rate 1.0 → 0.5 over ~4 s
+    func decelerateRouletteLoop() {
+        guard spinPlayer != nil else { return }
+        spinDecelTask?.cancel()
+        spinDecelTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            let steps = 80                          // 80 × 50 ms = 4 s
+            for step in 1...steps {
+                guard !Task.isCancelled, self.spinPlayer != nil else { return }
+                let progress = Float(step) / Float(steps)
+                self.spinPlayer?.rate = 1.0 - 0.5 * progress   // 1.0 → 0.5
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
     }
 
     func stopRouletteLoop() {
-        spinLoopActive = false
-        spinLoopNode?.stop()
-        if let node = spinLoopNode { engine.detach(node) }
-        spinLoopNode = nil
-        spinLoopBuf  = nil
-    }
-
-    private func scheduleLoop() {
-        guard spinLoopActive, let node = spinLoopNode, let buf = spinLoopBuf else { return }
-        node.scheduleBuffer(buf, at: nil, options: []) { [weak self] in
-            DispatchQueue.main.async { self?.scheduleLoop() }
-        }
-    }
-
-    // 1-second seamlessly-loopable buffer:
-    //   100 Hz  — low rumble of the spinning wheel
-    //   900 Hz AM@10 Hz — ball ticking past pockets (10 clicks/s)
-    // All frequencies are whole-cycle multiples of 1 s → no pop at loop boundary.
-    private func makeRouletteLoopBuffer(format: AVAudioFormat) -> AVAudioPCMBuffer {
-        let n = AVAudioFrameCount(sr)   // exactly 1 second
-        let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: n)!
-        buf.frameLength = n
-        let ch = buf.floatChannelData![0]
-        for i in 0..<Int(n) {
-            let t = Double(i) / sr
-            let rumble = 0.09 * sin(2 * .pi * 100 * t)
-            let click  = 0.11 * (0.5 + 0.5 * sin(2 * .pi * 10 * t)) * sin(2 * .pi * 900 * t)
-            ch[i] = Float(rumble + click)
-        }
-        return buf
+        spinDecelTask?.cancel()
+        spinDecelTask = nil
+        spinPlayer?.stop()
+        spinPlayer = nil
     }
 
     // MARK: - Setup
