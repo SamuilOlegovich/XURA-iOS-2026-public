@@ -81,7 +81,7 @@ struct InfoView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
-                Button { coordinator.pop() } label: {
+                Button { HapticManager.tap(); UiSoundPlayer.shared.play(.tap); coordinator.pop() } label: {
                     Image(systemName: "chevron.left").foregroundColor(.xuraCyan)
                 }
             }
@@ -108,6 +108,8 @@ struct InfoView: View {
 
     private func handleVersionTap() {
         devTapCount += 1
+        HapticManager.tap()
+        UiSoundPlayer.shared.play(.tap)
         tapResetTask?.cancel()
         if devTapCount >= 7 {
             devTapCount = 0

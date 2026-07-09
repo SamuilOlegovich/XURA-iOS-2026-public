@@ -45,7 +45,11 @@ struct DevSettingsView: View {
                         }
                         .tint(.xuraOrange)
                         .padding(.horizontal, 16).frame(height: 56)
-                        .onChange(of: isMainnet) { _, v in UserPrefs.isMainnet = v }
+                        .onChange(of: isMainnet) { _, v in
+                            HapticManager.tap()
+                            UiSoundPlayer.shared.play(.select)
+                            UserPrefs.isMainnet = v
+                        }
                     }
 
                     // GAME SERVER
@@ -64,6 +68,8 @@ struct DevSettingsView: View {
                             Spacer()
                             if activeServer != nil {
                                 Button {
+                                    HapticManager.tap()
+                                    UiSoundPlayer.shared.play(.tap)
                                     UserPrefs.customGameServer = nil
                                     activeServer = nil
                                     serverField  = ""
@@ -92,6 +98,8 @@ struct DevSettingsView: View {
                                 .focused($serverFocused)
 
                             Button {
+                                HapticManager.tap()
+                                UiSoundPlayer.shared.play(.select)
                                 let addr = serverField.trimmingCharacters(in: .whitespaces)
                                 guard !addr.isEmpty else { return }
                                 UserPrefs.customGameServer = addr
@@ -125,6 +133,8 @@ struct DevSettingsView: View {
 
                             // Generate new wallet
                             Button {
+                                HapticManager.tap()
+                                UiSoundPlayer.shared.play(.tap)
                                 let w = XRPWallet.generate()
                                 faucetAddress = w.address
                                 generatedSeed = w.seed
@@ -147,7 +157,11 @@ struct DevSettingsView: View {
                         // Amount + Fund button
                         HStack(spacing: 8) {
                             ForEach([1000, 5000, 10000], id: \.self) { xrp in
-                                Button { faucetAmount = xrp } label: {
+                                Button {
+                                    HapticManager.tap()
+                                    UiSoundPlayer.shared.play(.select)
+                                    faucetAmount = xrp
+                                } label: {
                                     Text(xrp == 1000 ? "1K" : xrp == 5000 ? "5K" : "10K")
                                         .font(.montserrat(12, weight: .bold))
                                         .foregroundColor(faucetAmount == xrp ? .xuraBlack : .xuraIndigo)
@@ -161,6 +175,8 @@ struct DevSettingsView: View {
                             }
 
                             Button {
+                                HapticManager.tap()
+                                UiSoundPlayer.shared.play(.spin)
                                 let addr = faucetAddress.trimmingCharacters(in: .whitespaces)
                                 guard !addr.isEmpty else { return }
                                 faucetFocused = false
@@ -230,7 +246,7 @@ struct DevSettingsView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
-                Button { coordinator.pop() } label: {
+                Button { HapticManager.tap(); UiSoundPlayer.shared.play(.tap); coordinator.pop() } label: {
                     Image(systemName: "chevron.left").foregroundColor(.xuraCyan)
                 }
             }
@@ -326,7 +342,7 @@ struct DevSettingsView: View {
     }
 
     private func actionRow(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button(action: { HapticManager.tap(); UiSoundPlayer.shared.play(.tap); action() }) {
             HStack(spacing: 16) {
                 Image(systemName: icon).frame(width: 24).foregroundColor(.xuraError)
                 Text(title).font(.xuraCardTitle).foregroundColor(.xuraTextPrimary)
@@ -350,7 +366,11 @@ struct DevSettingsView: View {
                 .foregroundColor(.xuraTextPrimary)
                 .lineLimit(1).truncationMode(.middle)
             Spacer()
-            Button { UIPasteboard.general.string = value } label: {
+            Button {
+                HapticManager.tap()
+                UiSoundPlayer.shared.play(.copy)
+                UIPasteboard.general.string = value
+            } label: {
                 Image(systemName: "doc.on.doc")
                     .font(.system(size: 11)).foregroundColor(color)
             }

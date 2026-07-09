@@ -39,6 +39,8 @@ struct SettingsView: View {
                                   color: isLiveMode ? .xuraSuccess : .xuraWarning,
                                   value: $isLiveMode)
                             .onChange(of: isLiveMode) { _, v in
+                                HapticManager.tap()
+                                UiSoundPlayer.shared.play(.select)
                                 UserPrefs.isLiveMode = v
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
                                     withAnimation(.easeInOut(duration: 0.28)) {
@@ -69,7 +71,11 @@ struct SettingsView: View {
                                       subtitle: "Face ID / Touch ID",
                                       icon: "faceid", color: .xuraCyan,
                                       value: $biometricOn)
-                                .onChange(of: biometricOn) { _, v in UserPrefs.biometricEnabled = v }
+                                .onChange(of: biometricOn) { _, v in
+                                HapticManager.tap()
+                                UiSoundPlayer.shared.play(.select)
+                                UserPrefs.biometricEnabled = v
+                            }
                         }
 
                         cardDivider
@@ -84,14 +90,22 @@ struct SettingsView: View {
                                   subtitle: "Password before wallet transfers",
                                   icon: "lock.shield.fill", color: .xuraCyan,
                                   value: $confirmSendWallet)
-                            .onChange(of: confirmSendWallet) { _, v in UserPrefs.confirmSendWallet = v }
+                            .onChange(of: confirmSendWallet) { _, v in
+                                HapticManager.tap()
+                                UiSoundPlayer.shared.play(.select)
+                                UserPrefs.confirmSendWallet = v
+                            }
 
                         cardDivider
                         toggleRow(title: "CONFIRM BET",
                                   subtitle: "Password before each bet in LIVE mode",
                                   icon: "lock.fill", color: .xuraGold,
                                   value: $confirmBetGame)
-                            .onChange(of: confirmBetGame) { _, v in UserPrefs.confirmBetGame = v }
+                            .onChange(of: confirmBetGame) { _, v in
+                                HapticManager.tap()
+                                UiSoundPlayer.shared.play(.select)
+                                UserPrefs.confirmBetGame = v
+                            }
                     }
 
                     // SOUND & ANIMATIONS
@@ -100,7 +114,10 @@ struct SettingsView: View {
                                   subtitle: soundOn ? "Enabled" : "Disabled",
                                   icon: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill",
                                   color: .xuraGold, value: $soundOn)
-                            .onChange(of: soundOn) { _, v in UserPrefs.soundEnabled = v }
+                            .onChange(of: soundOn) { _, v in
+                                UserPrefs.soundEnabled = v
+                                if v { UiSoundPlayer.shared.play(.select) }
+                            }
 
                         cardDivider
 
@@ -108,7 +125,11 @@ struct SettingsView: View {
                                   subtitle: hapticsOn ? "Vibration on game actions" : "No vibration",
                                   icon: hapticsOn ? "hand.tap.fill" : "hand.raised.slash.fill",
                                   color: .xuraGold, value: $hapticsOn)
-                            .onChange(of: hapticsOn) { _, v in UserPrefs.hapticsEnabled = v }
+                            .onChange(of: hapticsOn) { _, v in
+                                HapticManager.tap()
+                                UiSoundPlayer.shared.play(.select)
+                                UserPrefs.hapticsEnabled = v
+                            }
 
                         if hapticsOn {
                             cardDivider
@@ -119,6 +140,7 @@ struct SettingsView: View {
                                 .onChange(of: hapticsIntensity) { _, v in
                                     UserPrefs.hapticsIntensity = v
                                     HapticManager.tap()
+                                    UiSoundPlayer.shared.play(.select)
                                 }
                         }
 
@@ -128,7 +150,11 @@ struct SettingsView: View {
                                   subtitle: animationsOn ? "Buttons cascade in on enter" : "Buttons appear instantly",
                                   icon: animationsOn ? "sparkles" : "rectangle.3.offgrid",
                                   color: .xuraMagenta, value: $animationsOn)
-                            .onChange(of: animationsOn) { _, v in UserPrefs.animationsEnabled = v }
+                            .onChange(of: animationsOn) { _, v in
+                                HapticManager.tap()
+                                UiSoundPlayer.shared.play(.select)
+                                UserPrefs.animationsEnabled = v
+                            }
                     }
 
                     // LANGUAGE & REFERRAL
@@ -178,7 +204,11 @@ struct SettingsView: View {
                                       subtitle: isMainnet ? "Real network" : "Testnet",
                                       icon: "antenna.radiowaves.left.and.right",
                                       color: .xuraOrange, value: $isMainnet)
-                                .onChange(of: isMainnet) { _, v in UserPrefs.isMainnet = v }
+                                .onChange(of: isMainnet) { _, v in
+                                HapticManager.tap()
+                                UiSoundPlayer.shared.play(.select)
+                                UserPrefs.isMainnet = v
+                            }
                         }
                     }
 
@@ -206,6 +236,8 @@ struct SettingsView: View {
             HStack(spacing: 6) {
                 ForEach([1_000.0, 10_000.0, 100_000.0], id: \.self) { amount in
                     Button {
+                        HapticManager.tap()
+                        UiSoundPlayer.shared.play(.select)
                         UserPrefs.trialBalance    = amount
                         UserPrefs.trialStartAmount = amount
                         trialBalance              = amount
@@ -297,7 +329,11 @@ struct SettingsView: View {
                                         label: @escaping (T) -> String) -> some View {
         Menu {
             ForEach(options, id: \.self) { opt in
-                Button(label(opt)) { value.wrappedValue = opt }
+                Button(label(opt)) {
+                    HapticManager.tap()
+                    UiSoundPlayer.shared.play(.select)
+                    value.wrappedValue = opt
+                }
             }
         } label: {
             HStack(spacing: 16) {
@@ -335,6 +371,8 @@ struct SettingsView: View {
         if now.timeIntervalSince(lastTapTime) > 3 { devTapCount = 0 }
         lastTapTime = now
         devTapCount += 1
+        HapticManager.tap()
+        UiSoundPlayer.shared.play(.tap)
         if devTapCount >= 7 {
             devTapCount = 0
             withAnimation { showDevSection.toggle() }
