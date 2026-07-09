@@ -63,6 +63,7 @@ The gaming logic (Slot Machine, Roulette, Guess the Color, Guess the Number) req
 <p align="center">
   <img src="screenshots/25_rules_slot.png"     width="22%">
   <img src="screenshots/26_rules_roulette.png" width="22%">
+  <img src="screenshots/30_roulette_wheel.png" width="22%">
 </p>
 
 <p align="center">

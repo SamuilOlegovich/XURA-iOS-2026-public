@@ -122,7 +122,15 @@ struct RouletteGameView: View {
             }
         }
         .onTapGesture { chipFocused = false }
-        .onAppear { Task { await loadBalance() } }
+        .onAppear {
+            #if DEBUG
+            if coordinator.debugShowRouletteWheel {
+                coordinator.debugShowRouletteWheel = false
+                showWheel = true   // wheelNum stays nil → idle spin for screenshot
+            }
+            #endif
+            Task { await loadBalance() }
+        }
     }
 
     private func loadBalance() async {

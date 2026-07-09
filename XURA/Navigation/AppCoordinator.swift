@@ -24,8 +24,9 @@ final class AppCoordinator {
     var selectedTab:        Int = 0
     var screenshotOnboardingPage: Int = 0
     #if DEBUG
-    var debugMockTxRecords:    [XrplTxRecord]? = nil
-    var debugAutoSelectTxMemo: String?          = nil
+    var debugMockTxRecords:     [XrplTxRecord]? = nil
+    var debugAutoSelectTxMemo:  String?          = nil
+    var debugShowRouletteWheel: Bool             = false
     #endif
 
     private var liveWaitTask: Task<Void, Never>? = nil
@@ -95,6 +96,10 @@ final class AppCoordinator {
                 path.append(AppRoute.numberGame)
             case "rouletteGame":
                 root = .main; selectedTab = 1; inactivityGuard.unlock()
+                path.append(AppRoute.rouletteGame)
+            case "rouletteWheel":
+                root = .main; selectedTab = 1; inactivityGuard.unlock()
+                debugShowRouletteWheel = true
                 path.append(AppRoute.rouletteGame)
             case "settings":
                 root = .main; selectedTab = 2; inactivityGuard.unlock()
