@@ -16,6 +16,57 @@ The gaming logic (Slot Machine, Roulette, Guess the Color, Guess the Number) req
 
 ---
 
+## Screenshots
+
+<p align="center">
+  <img src="screenshots/01_onboarding_1.png"      width="22%">
+  <img src="screenshots/02_onboarding_2.png"      width="22%">
+  <img src="screenshots/03_onboarding_3.png"      width="22%">
+  <img src="screenshots/04_onboarding_4.png"      width="22%">
+</p>
+
+<p align="center">
+  <img src="screenshots/05_set_password.png"       width="22%">
+  <img src="screenshots/06_create_or_restore.png"  width="22%">
+  <img src="screenshots/07_create_wallet_seed.png" width="22%">
+  <img src="screenshots/08_restore_wallet.png"     width="22%">
+</p>
+
+<p align="center">
+  <img src="screenshots/09_enter_password.png"     width="22%">
+  <img src="screenshots/10_main_wallet.png"        width="22%">
+  <img src="screenshots/11_send_payment.png"       width="22%">
+  <img src="screenshots/12_receive_payment.png"    width="22%">
+</p>
+
+<p align="center">
+  <img src="screenshots/13_transaction_history.png" width="22%">
+  <img src="screenshots/14_select_game.png"         width="22%">
+  <img src="screenshots/15_slot_game.png"           width="22%">
+  <img src="screenshots/16_color_game.png"          width="22%">
+</p>
+
+<p align="center">
+  <img src="screenshots/17_number_game.png"   width="22%">
+  <img src="screenshots/18_roulette_game.png" width="22%">
+  <img src="screenshots/19_win_screen.png"    width="22%">
+  <img src="screenshots/20_lost_screen.png"   width="22%">
+</p>
+
+<p align="center">
+  <img src="screenshots/21_settings.png"       width="22%">
+  <img src="screenshots/22_select_language.png" width="22%">
+  <img src="screenshots/23_referral.png"        width="22%">
+  <img src="screenshots/24_become_referral.png" width="22%">
+</p>
+
+<p align="center">
+  <img src="screenshots/25_rules_slot.png"     width="22%">
+  <img src="screenshots/26_rules_roulette.png" width="22%">
+</p>
+
+---
+
 ## What is XURA?
 
 XURA is a **non-custodial mobile wallet** for the XRP Ledger blockchain combined with a **blockchain-verifiable gaming platform** where every bet is a real on-chain XRP transaction. The game outcome is determined by the server and returned as a signed XRPL payment — verifiable on-chain, no trusted third party for the money flow.

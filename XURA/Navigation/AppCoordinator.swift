@@ -37,6 +37,83 @@ final class AppCoordinator {
         }
 
         guard UserPrefs.onboardingSeen else { root = .onboarding; return }
+        #if DEBUG
+        // File-based signal bypasses cfprefsd caching that breaks direct plist writes.
+        var _screenshotTarget: String? = nil
+        if let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+            let f = docs.appendingPathComponent("xura_shot_target")
+            _screenshotTarget = (try? String(contentsOf: f, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if _screenshotTarget == nil || _screenshotTarget!.isEmpty {
+            _screenshotTarget = UserDefaults.standard.string(forKey: "xura_screenshots_target")
+        }
+        if let target = _screenshotTarget, !target.isEmpty {
+            wallet = XRPWallet.generate()
+            switch target {
+            case "restoreOrCreate":
+                root = .restoreOrCreate
+            case "createWallet":
+                root = .restoreOrCreate
+                path.append(AppRoute.createWallet)
+            case "restoreWallet":
+                root = .restoreOrCreate
+                path.append(AppRoute.restoreWallet)
+            case "enterPassword":
+                root = .enterPassword
+            case "main":
+                root = .main; inactivityGuard.unlock()
+            case "send":
+                root = .main; inactivityGuard.unlock()
+                path.append(AppRoute.sendPayment)
+            case "receive":
+                root = .main; inactivityGuard.unlock()
+                path.append(AppRoute.receivePayment)
+            case "history":
+                root = .main; inactivityGuard.unlock()
+                path.append(AppRoute.transactionHistory)
+            case "selectGame":
+                root = .main; selectedTab = 1; inactivityGuard.unlock()
+            case "slotGame":
+                root = .main; selectedTab = 1; inactivityGuard.unlock()
+                path.append(AppRoute.slotGame)
+            case "colorGame":
+                root = .main; selectedTab = 1; inactivityGuard.unlock()
+                path.append(AppRoute.colorGame)
+            case "numberGame":
+                root = .main; selectedTab = 1; inactivityGuard.unlock()
+                path.append(AppRoute.numberGame)
+            case "rouletteGame":
+                root = .main; selectedTab = 1; inactivityGuard.unlock()
+                path.append(AppRoute.rouletteGame)
+            case "settings":
+                root = .main; selectedTab = 2; inactivityGuard.unlock()
+            case "selectLanguage":
+                root = .main; selectedTab = 2; inactivityGuard.unlock()
+                path.append(AppRoute.selectLanguage)
+            case "referral":
+                root = .main; selectedTab = 2; inactivityGuard.unlock()
+                path.append(AppRoute.referral)
+            case "becomeReferral":
+                root = .main; selectedTab = 2; inactivityGuard.unlock()
+                path.append(AppRoute.becomeReferral)
+            case "win":
+                root = .main; selectedTab = 1; inactivityGuard.unlock()
+                path.append(AppRoute.win(message: "+5.00 XRP"))
+            case "lost":
+                root = .main; selectedTab = 1; inactivityGuard.unlock()
+                path.append(AppRoute.lost(message: ""))
+            case "rulesSlot":
+                root = .main; selectedTab = 1; inactivityGuard.unlock()
+                path.append(AppRoute.rulesSlot)
+            case "rulesRoulette":
+                root = .main; selectedTab = 1; inactivityGuard.unlock()
+                path.append(AppRoute.rulesRoulette)
+            default:
+                root = .restoreOrCreate
+            }
+            return
+        }
+        #endif
         guard KeychainHelper.passwordHash != nil else { root = .setPassword; return }
         guard KeychainHelper.seedExists else { root = .restoreOrCreate; return }
         root = .enterPassword
