@@ -105,7 +105,7 @@ struct RulesSlotView: View {
 
     // MARK: - Helpers
 
-    private func symbolRow(_ code: String, _ name: String, _ mult: String, _ color: Color) -> some View {
+    private func symbolRow(_ code: String, _ name: LocalizedStringKey, _ mult: String, _ color: Color) -> some View {
         HStack(spacing: 0) {
             Text(code)
                 .font(.montserrat(10, weight: .bold))
@@ -123,7 +123,7 @@ struct RulesSlotView: View {
         }
     }
 
-    private func paylineRow(_ name: String, _ shape: String, _ color: Color) -> some View {
+    private func paylineRow(_ name: LocalizedStringKey, _ shape: String, _ color: Color) -> some View {
         HStack(spacing: 10) {
             RoundedRectangle(cornerRadius: 2)
                 .fill(color)

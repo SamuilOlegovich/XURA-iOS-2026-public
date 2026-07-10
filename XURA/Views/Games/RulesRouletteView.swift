@@ -81,7 +81,7 @@ struct RulesRouletteView: View {
         }
     }
 
-    private func rouletteRow(_ label: String, _ mult: String, _ desc: String) -> some View {
+    private func rouletteRow(_ label: LocalizedStringKey, _ mult: LocalizedStringKey, _ desc: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Text(mult)
                 .font(.montserrat(13, weight: .bold))

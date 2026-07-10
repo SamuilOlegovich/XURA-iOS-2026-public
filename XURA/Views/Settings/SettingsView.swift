@@ -261,7 +261,7 @@ struct SettingsView: View {
     // MARK: - Section card
 
     @ViewBuilder
-    private func sectionCard<Content: View>(_ title: String, icon: String, color: Color,
+    private func sectionCard<Content: View>(_ title: LocalizedStringKey, icon: String, color: Color,
                                             tapHeader: Bool = false,
                                             @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -287,7 +287,7 @@ struct SettingsView: View {
 
     // MARK: - Row helpers
 
-    private func toggleRow(title: String, subtitle: String, icon: String,
+    private func toggleRow(title: LocalizedStringKey, subtitle: LocalizedStringKey, icon: String,
                            color: Color, value: Binding<Bool>) -> some View {
         Toggle(isOn: value) {
             HStack(spacing: 16) {
@@ -303,7 +303,7 @@ struct SettingsView: View {
         .frame(height: 56)
     }
 
-    private func settingsRow(title: String, subtitle: String, icon: String,
+    private func settingsRow(title: LocalizedStringKey, subtitle: LocalizedStringKey, icon: String,
                              color: Color, action: @escaping () -> Void) -> some View {
         Button(action: { HapticManager.tap(); UiSoundPlayer.shared.play(.tap); action() }) {
             HStack(spacing: 16) {
@@ -324,15 +324,17 @@ struct SettingsView: View {
         .buttonStyle(.plain)
     }
 
-    private func pickerRow<T: Hashable>(title: String, icon: String, color: Color,
+    private func pickerRow<T: Hashable>(title: LocalizedStringKey, icon: String, color: Color,
                                         options: [T], value: Binding<T>,
-                                        label: @escaping (T) -> String) -> some View {
+                                        label: @escaping (T) -> LocalizedStringKey) -> some View {
         Menu {
             ForEach(options, id: \.self) { opt in
-                Button(label(opt)) {
+                Button {
                     HapticManager.tap()
                     UiSoundPlayer.shared.play(.select)
                     value.wrappedValue = opt
+                } label: {
+                    Text(label(opt))
                 }
             }
         } label: {
@@ -360,10 +362,14 @@ struct SettingsView: View {
 
     // MARK: - Helpers
 
-    private func timeLabel(_ seconds: Int) -> String {
-        if seconds < 60 { return "\(seconds)s" }
-        let m = seconds / 60
-        return m == 1 ? "1 min" : "\(m) min"
+    private func timeLabel(_ seconds: Int) -> LocalizedStringKey {
+        let s: String
+        if seconds < 60 { s = "\(seconds)s" }
+        else {
+            let m = seconds / 60
+            s = m == 1 ? "1 min" : "\(m) min"
+        }
+        return LocalizedStringKey(s)
     }
 
     private func handleDevTap() {

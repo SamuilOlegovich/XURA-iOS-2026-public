@@ -69,7 +69,7 @@ struct RulesColorView: View {
 
 // MARK: - Shared rule helpers (file-private)
 
-func rulesSection(title: String, color: Color, @ViewBuilder content: () -> some View) -> some View {
+func rulesSection(title: LocalizedStringKey, color: Color, @ViewBuilder content: () -> some View) -> some View {
     VStack(alignment: .leading, spacing: 12) {
         Text(title)
             .font(.montserrat(11, weight: .bold))
@@ -84,14 +84,14 @@ func rulesSection(title: String, color: Color, @ViewBuilder content: () -> some 
     .onAppear { HapticManager.tap() }
 }
 
-func ruleItem(_ text: String) -> some View {
+func ruleItem(_ text: LocalizedStringKey) -> some View {
     HStack(alignment: .top, spacing: 10) {
         Circle().fill(Color.xuraTextTertiary).frame(width: 5, height: 5).padding(.top, 6)
         Text(text).font(.xuraBody).foregroundColor(.xuraTextPrimary).fixedSize(horizontal: false, vertical: true)
     }
 }
 
-func payoutRow(_ label: String, _ payout: String, _ note: String) -> some View {
+func payoutRow(_ label: LocalizedStringKey, _ payout: LocalizedStringKey, _ note: LocalizedStringKey) -> some View {
     HStack(alignment: .top, spacing: 0) {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(.xuraCardTitle).foregroundColor(.xuraTextPrimary)
@@ -102,7 +102,7 @@ func payoutRow(_ label: String, _ payout: String, _ note: String) -> some View {
     }
 }
 
-func limitRow(_ label: String, _ value: String) -> some View {
+func limitRow(_ label: LocalizedStringKey, _ value: LocalizedStringKey) -> some View {
     HStack {
         Text(label).font(.xuraBody).foregroundColor(.xuraTextTertiary)
         Spacer()
