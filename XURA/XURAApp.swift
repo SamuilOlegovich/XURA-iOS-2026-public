@@ -3,7 +3,8 @@ import CoreText
 
 @main
 struct XURAApp: App {
-    @State private var coordinator = AppCoordinator()
+    @State private var coordinator  = AppCoordinator()
+    @State private var langManager  = LanguageManager()
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var backgroundedAt: Date? = nil
@@ -17,6 +18,8 @@ struct XURAApp: App {
         WindowGroup {
             RootView()
                 .environment(coordinator)
+                .environment(langManager)
+                .environment(\.locale, langManager.locale)
                 .preferredColorScheme(.dark)
                 .overlay {
                     if showPrivacy {

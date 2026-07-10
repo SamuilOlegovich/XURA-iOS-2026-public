@@ -21,31 +21,23 @@ private let languages: [Language] = [
 
 struct SelectLanguageView: View {
     @Environment(AppCoordinator.self) private var coordinator
+    @Environment(LanguageManager.self) private var langManager
     @State private var selected = UserPrefs.locale
 
     var body: some View {
         ZStack {
             Color.xuraBlack.ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                ScrollView {
-                    VStack(spacing: 1) {
-                        ForEach(languages) { lang in
-                            languageRow(lang)
-                            if lang.id != languages.last?.id {
-                                Divider().background(Color.xuraGlassBorder).padding(.horizontal, 24)
-                            }
+            ScrollView {
+                VStack(spacing: 1) {
+                    ForEach(languages) { lang in
+                        languageRow(lang)
+                        if lang.id != languages.last?.id {
+                            Divider().background(Color.xuraGlassBorder).padding(.horizontal, 24)
                         }
                     }
-                    .padding(.top, 16).padding(.bottom, 40)
                 }
-
-                Text("Language change takes effect on next app launch.")
-                    .font(.xuraMicro)
-                    .foregroundColor(.xuraTextTertiary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
-                    .padding(.bottom, 24)
+                .padding(.top, 16).padding(.bottom, 40)
             }
         }
         .navigationBarBackButtonHidden(true)
@@ -68,7 +60,7 @@ struct SelectLanguageView: View {
             HapticManager.bet()
             UiSoundPlayer.shared.play(.select)
             withAnimation(.easeInOut(duration: 0.2)) { selected = lang.id }
-            UserPrefs.locale = lang.id
+            langManager.set(lang.id)
         } label: {
             HStack(spacing: 16) {
                 Text(lang.flag)
@@ -96,5 +88,9 @@ struct SelectLanguageView: View {
 }
 
 #Preview {
-    NavigationStack { SelectLanguageView().environment(AppCoordinator()) }
+    NavigationStack {
+        SelectLanguageView()
+            .environment(AppCoordinator())
+            .environment(LanguageManager())
+    }
 }

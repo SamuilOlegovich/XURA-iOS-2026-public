@@ -1,8 +1,8 @@
 import SwiftUI
 
 struct XuraCardButton: View {
-    let title: String
-    let subtitle: String
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
     let systemIcon: String
     let color: Color
     var glowDelay: Double = 0
