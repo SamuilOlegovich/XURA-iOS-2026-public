@@ -99,6 +99,7 @@ struct CreateWalletView: View {
                 if seedRevealed {
                     // Copy button
                     Button {
+                        UiSoundPlayer.shared.play(.copy)
                         UIPasteboard.general.string = w.seed
                         withAnimation { copied = true }
                         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {

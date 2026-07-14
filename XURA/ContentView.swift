@@ -45,9 +45,15 @@ struct RootView: View {
                 .overlay {
                     ZStack {
                         if let result = coordinator.pendingGameResult {
-                            GameResultOverlay(result: result)
-                                .environment(coordinator)
-                                .zIndex(1)
+                            if result.resultNumber != nil {
+                                RouletteResultView()
+                                    .environment(coordinator)
+                                    .zIndex(1)
+                            } else {
+                                GameResultOverlay(result: result)
+                                    .environment(coordinator)
+                                    .zIndex(1)
+                            }
                         }
                         if coordinator.pendingSlotResult != nil {
                             SlotResultView()

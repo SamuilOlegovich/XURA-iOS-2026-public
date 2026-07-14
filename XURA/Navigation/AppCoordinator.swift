@@ -2,14 +2,21 @@ import SwiftUI
 import Observation
 
 struct PendingGameResult: Equatable {
-    let isWin:   Bool
-    let message: String
+    let isWin:        Bool
+    let message:      String
+    let resultNumber: Int?   // roulette result; nil for non-roulette or jackpot
 }
 
 struct PendingSlotResult: Equatable {
     let stops:  [Int]    // [p0, p1, p2] stop positions
     let isWin:  Bool
     let payout: Double
+    let wins:   [(payline: SlotPayline, symbol: Int)]
+
+    // Equatable ignores wins (tuples can't conform to protocols in Swift)
+    static func == (lhs: PendingSlotResult, rhs: PendingSlotResult) -> Bool {
+        lhs.stops == rhs.stops && lhs.isWin == rhs.isWin && lhs.payout == rhs.payout
+    }
 }
 
 @Observable
@@ -226,9 +233,12 @@ final class AppCoordinator {
         else { return nil }
 
         let isWin  = parts[2].trimmingCharacters(in: .whitespaces) == "WIN"
+        let matrix = SlotReelStrip.buildMatrix(p0: p0, p1: p1, p2: p2)
+        let wins   = isWin ? SlotReelStrip.evaluate(matrix: matrix) : []
         let meta   = event["meta"] as? [String: Any]
         let drops  = (meta?["delivered_amount"] as? String).flatMap(UInt64.init) ?? 0
-        return PendingSlotResult(stops: [p0, p1, p2], isWin: isWin, payout: Double(drops) / 1_000_000)
+        return PendingSlotResult(stops: [p0, p1, p2], isWin: isWin,
+                                 payout: Double(drops) / 1_000_000, wins: wins)
     }
 
     #if DEBUG
@@ -276,20 +286,21 @@ final class AppCoordinator {
         let xrpStr = String(format: "+%.6f XRP", Double(drops) / 1_000_000)
 
         let parts = text.components(separatedBy: ":")
-        var win   = false
+        var win          = false
+        var resultNumber: Int? = nil
 
         if text.hasPrefix("SLOT:"), parts.count >= 3 {
-            // Server: SLOT:{p0},{p1},{p2}:{WIN|LOSE}
             win = parts[2] == "WIN"
         } else if text.hasPrefix("RLT:") {
             if parts.count >= 3 {
-                win = parts[1] == "LOTTO" || parts[2] == "WIN"
+                win          = parts[1] == "LOTTO" || parts[2] == "WIN"
+                resultNumber = Int(parts[1])   // "17" → 17; "LOTTO" → nil
             }
         } else {
             let cmd = parts[0]
             win = cmd == "WIN" || cmd == "JKPT" || cmd == "LOTO"
         }
 
-        return PendingGameResult(isWin: win, message: win ? xrpStr : "")
+        return PendingGameResult(isWin: win, message: win ? xrpStr : "", resultNumber: resultNumber)
     }
 }

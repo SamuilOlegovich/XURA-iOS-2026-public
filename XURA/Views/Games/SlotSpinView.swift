@@ -111,6 +111,7 @@ struct SlotSpinView: View {
             leftReel.startFast()
             centerReel.startFast()
             rightReel.startFast()
+            UiSoundPlayer.shared.startSlotLoop()
             _spinTask = Task { await runSpin() }
             _tickTask = Task { @MainActor in
                 while true {
@@ -351,16 +352,25 @@ struct SlotSpinView: View {
         let o1 = SlotReelStrip.buildVisualOrder(top: m[0][1], mid: m[1][1], bot: m[2][1])
         let o2 = SlotReelStrip.buildVisualOrder(top: m[0][2], mid: m[1][2], bot: m[2][2])
 
+        // Start audio deceleration — runs in parallel over the full stop sequence (~5 s)
+        UiSoundPlayer.shared.decelerateSlotLoop()
+
         await leftReel.stop(newVisualOrder: o0)
         HapticManager.reelStop()
+        UiSoundPlayer.shared.play(.slotReelStop)
         try? await Task.sleep(for: .milliseconds(400))
         guard !Task.isCancelled else { return }
+
         await centerReel.stop(newVisualOrder: o1)
         HapticManager.reelStop()
+        UiSoundPlayer.shared.play(.slotReelStop)
         try? await Task.sleep(for: .milliseconds(400))
         guard !Task.isCancelled else { return }
+
         await rightReel.stop(newVisualOrder: o2)
         HapticManager.reelStop()
+        UiSoundPlayer.shared.play(.slotReelStop)
+        UiSoundPlayer.shared.stopSlotLoop()
         try? await Task.sleep(for: .milliseconds(200))
         guard !Task.isCancelled else { return }
 
@@ -392,7 +402,7 @@ struct SlotSpinView: View {
             centerReel.setHighlightMiddle(true)
             rightReel.setHighlightMiddle(true)
 
-            Task {
+            Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(350))
                 // Sort ascending by multiplier: least exciting first → most exciting last
                 let sorted = result.wins.sorted {
@@ -409,6 +419,7 @@ struct SlotSpinView: View {
 
     @MainActor
     private func showTimeout() {
+        UiSoundPlayer.shared.stopSlotLoop()
         spinResult = SlotSpinResult(stops: [], matrix: [], wins: [], payout: 0, isWin: false)
         withAnimation(.spring(response: 0.42, dampingFraction: 0.75)) {
             phase = .result(false)
@@ -443,7 +454,8 @@ struct SlotSpinView: View {
                 let pending = PendingSlotResult(
                     stops:  result.stops,
                     isWin:  result.isWin,
-                    payout: result.payout
+                    payout: result.payout,
+                    wins:   result.wins
                 )
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(2))
@@ -478,6 +490,7 @@ struct SlotSpinView: View {
         leftReel.cancelSpin()
         centerReel.cancelSpin()
         rightReel.cancelSpin()
+        UiSoundPlayer.shared.stopSlotLoop()
     }
 }
 

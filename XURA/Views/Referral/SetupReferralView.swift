@@ -30,12 +30,16 @@ struct SetupReferralView: View {
 
                 Spacer()
 
-                TextField("RLT:REF:CODE:…", text: $code)
+                TextField("", text: $code, prompt:
+                    Text(verbatim: "1234567")
+                        .foregroundColor(.xuraTextTertiary)
+                )
                     .font(.montserrat(13, weight: .bold))
                     .foregroundColor(.xuraGold)
                     .multilineTextAlignment(.center)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
+                    .keyboardType(.numberPad)
                     .focused($focused)
                     .padding(16)
                     .xuraActionCard(border: trimmedCode.isEmpty ? .xuraGlassBorder : .xuraGold)

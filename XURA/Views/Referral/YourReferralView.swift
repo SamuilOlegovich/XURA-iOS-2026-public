@@ -60,6 +60,7 @@ struct YourReferralView: View {
 
                     // Copy
                     Button {
+                        UiSoundPlayer.shared.play(.copy)
                         UIPasteboard.general.string = code
                         withAnimation(.easeInOut(duration: 0.2)) { copied = true }
                         Task {

@@ -42,7 +42,7 @@ struct SendPaymentView: View {
 
                     HStack(spacing: 0) {
                         TextField("", text: $toAddress,
-                                  prompt: Text("rXXXX… XRP address").foregroundColor(.xuraTextTertiary))
+                                  prompt: Text(verbatim: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh").foregroundColor(.xuraTextTertiary))
                             .font(.montserrat(13))
                             .foregroundColor(.white)
                             .autocorrectionDisabled()

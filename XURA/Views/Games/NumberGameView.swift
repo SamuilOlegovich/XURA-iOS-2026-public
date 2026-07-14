@@ -146,10 +146,10 @@ struct NumberGameView: View {
                 liveWaitTask?.cancel()
                 coordinator.startLiveBackgroundWait()
             } else {
-                let won = pendingWon; let display = pendingDisplay
+                let won = pendingWon; let display = pendingDisplay; let num = wheelNum
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(2))
-                    coordinator.pendingGameResult = PendingGameResult(isWin: won, message: display)
+                    coordinator.pendingGameResult = PendingGameResult(isWin: won, message: display, resultNumber: num)
                 }
             }
         } label: {

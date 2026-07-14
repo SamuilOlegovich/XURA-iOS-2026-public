@@ -694,6 +694,7 @@ struct TxDetailSheet: View {
     @ViewBuilder
     private func copyButton(value: String, copied: Binding<Bool>) -> some View {
         Button {
+            UiSoundPlayer.shared.play(.copy)
             UIPasteboard.general.string = value
             withAnimation { copied.wrappedValue = true }
             Task {

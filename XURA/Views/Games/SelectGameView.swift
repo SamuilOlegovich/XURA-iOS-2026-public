@@ -188,26 +188,26 @@ struct SelectGameView: View {
         resetAll()
 
         entryTask = Task { @MainActor in
-            // Buttons: bottom → top with 140ms stagger
-            let order: [(idx: Int, ms: Int)] = [(3, 0), (2, 140), (1, 280), (0, 420)]
+            // Buttons: bottom → top with 80ms stagger
+            let order: [(idx: Int, ms: Int)] = [(3, 0), (2, 80), (1, 160), (0, 240)]
             for step in order {
                 try? await Task.sleep(for: .milliseconds(step.ms))
                 guard !Task.isCancelled else { return }
                 HapticManager.tap()
-                withAnimation(.spring(response: 0.48, dampingFraction: 0.72)) {
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.70)) {
                     btnOffset[step.idx]  = 0
                     btnOpacity[step.idx] = 1
                 }
             }
-            // Logo haptic at ~0.95s
-            try? await Task.sleep(for: .milliseconds(530))
+            // Logo haptic
+            try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
             HapticManager.tap()
-            // Title fade-in at ~1.65s total
-            try? await Task.sleep(for: .milliseconds(700))
+            // Title fade-in
+            try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return }
             HapticManager.tap()
-            withAnimation(.easeInOut(duration: 0.75)) {
+            withAnimation(.easeInOut(duration: 0.50)) {
                 titleOpacity = 1
                 titleOffset  = 0
             }

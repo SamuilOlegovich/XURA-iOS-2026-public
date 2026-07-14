@@ -133,6 +133,7 @@ struct SlotResultView: View {
             centerReel.startFast()
             rightReel.startFast()
             HapticManager.spin()
+            UiSoundPlayer.shared.startSlotLoop()
             startRevealSequence()
             _tickTask = Task { @MainActor in
                 while true {
@@ -180,7 +181,7 @@ struct SlotResultView: View {
 
     private func startRevealSequence() {
         _revealTask?.cancel()
-        _revealTask = Task {
+        _revealTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(3000))
             guard !Task.isCancelled else { return }
             await revealResult()
@@ -203,16 +204,23 @@ struct SlotResultView: View {
         let o1 = SlotReelStrip.buildVisualOrder(top: m[0][1], mid: m[1][1], bot: m[2][1])
         let o2 = SlotReelStrip.buildVisualOrder(top: m[0][2], mid: m[1][2], bot: m[2][2])
 
+        // Start audio deceleration in parallel with the reel stop sequence (~5 s)
+        UiSoundPlayer.shared.decelerateSlotLoop()
+
         await leftReel.stop(newVisualOrder: o0)
         HapticManager.reelStop()
+        UiSoundPlayer.shared.play(.slotReelStop)
         try? await Task.sleep(for: .milliseconds(400))
         guard !Task.isCancelled else { return }
         await centerReel.stop(newVisualOrder: o1)
         HapticManager.reelStop()
+        UiSoundPlayer.shared.play(.slotReelStop)
         try? await Task.sleep(for: .milliseconds(400))
         guard !Task.isCancelled else { return }
         await rightReel.stop(newVisualOrder: o2)
         HapticManager.reelStop()
+        UiSoundPlayer.shared.play(.slotReelStop)
+        UiSoundPlayer.shared.stopSlotLoop()
         try? await Task.sleep(for: .milliseconds(200))
         guard !Task.isCancelled else { return }
 
@@ -226,11 +234,15 @@ struct SlotResultView: View {
             centerReel.setHighlightMiddle(true)
             rightReel.setHighlightMiddle(true)
 
-            let wins = SlotReelStrip.evaluate(matrix: m)
-            Task {
-                try? await Task.sleep(for: .milliseconds(350))
-                withAnimation { winLines = wins }
+            let rawWins = pending.wins.isEmpty ? SlotReelStrip.evaluate(matrix: m) : pending.wins
+            let sorted  = rawWins.sorted {
+                let m0 = SlotSymbol(rawValue: $0.symbol)?.multiplier ?? 0
+                let m1 = SlotSymbol(rawValue: $1.symbol)?.multiplier ?? 0
+                return m0 < m1
             }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            withAnimation { winLines = sorted }
         }
 
         startCountdown()
@@ -273,5 +285,6 @@ struct SlotResultView: View {
         leftReel.cancelSpin()
         centerReel.cancelSpin()
         rightReel.cancelSpin()
+        UiSoundPlayer.shared.stopSlotLoop()
     }
 }

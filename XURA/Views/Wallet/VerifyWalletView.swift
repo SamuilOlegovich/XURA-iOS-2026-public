@@ -32,18 +32,28 @@ struct VerifyWalletView: View {
 
                 Spacer()
 
-                TextEditor(text: $enteredSeed)
-                    .font(.montserrat(13))
-                    .foregroundColor(.xuraGold)
-                    .scrollContentBackground(.hidden)
-                    .background(Color.xuraCard)
-                    .padding(12)
-                    .frame(height: 120)
-                    .xuraActionCard(border: borderColor)
-                    .padding(.horizontal, 24)
-                    .focused($focused)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
+                ZStack(alignment: .topLeading) {
+                    TextEditor(text: $enteredSeed)
+                        .font(.montserrat(13))
+                        .foregroundColor(.xuraGold)
+                        .scrollContentBackground(.hidden)
+                        .background(Color.xuraCard)
+                        .focused($focused)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                    if enteredSeed.isEmpty {
+                        Text(verbatim: "sEdTM1uX8pu2do5XvTnutH6HsouMaM2")
+                            .font(.montserrat(13))
+                            .foregroundColor(.xuraTextTertiary.opacity(0.45))
+                            .allowsHitTesting(false)
+                            .padding(.horizontal, 5)
+                            .padding(.top, 8)
+                    }
+                }
+                .padding(12)
+                .frame(height: 120)
+                .xuraActionCard(border: borderColor)
+                .padding(.horizontal, 24)
 
                 if let ok = isVerified {
                     HStack(spacing: 8) {
