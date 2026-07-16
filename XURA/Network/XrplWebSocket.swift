@@ -10,11 +10,10 @@ actor XrplWebSocket {
     private var bufferedEvent: [String: Any]?  // captures response that arrives before waitForPayment is called
 
     // Outgoing bets go TO these addresses — exclude them so we only process server responses.
-    private let gameServerAddresses: Set<String> = [
-        NetworkConfig.serverColorRoulette,
-        NetworkConfig.serverNumber,
-        NetworkConfig.serverSlot
-    ]
+    // Computed so it always reflects the current customGameServer setting.
+    private var gameServerAddresses: Set<String> {
+        [NetworkConfig.serverColorRoulette, NetworkConfig.serverNumber, NetworkConfig.serverSlot]
+    }
 
     // MARK: - Public API
 
